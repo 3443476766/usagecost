@@ -2,8 +2,8 @@
 # ============================================================
 #  usagecost - one-click demo for Linux / macOS / Git Bash
 #  示例用豆包 doubao-seed-2.1-lite，单价取官方价
-#  输入 0.80 元 / 百万 token、输出 2.40 元 / 百万 token
-#  换算成本工具的单位：800 / 2400 微元每千 token
+#  输入 0.80 元 / 百万 token、输出 2.70 元 / 百万 token
+#  换算成本工具的单位：800 / 2700 微元每千 token
 # ============================================================
 cd "$(dirname "$0")" || exit 1
 
@@ -13,7 +13,7 @@ if ! command -v moon >/dev/null 2>&1; then
 fi
 
 USAGE="2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-05,客户回访,doubao-seed-2.1-lite,1500,600"
-PRICE="doubao-seed-2.1-lite,800,2400"
+PRICE="doubao-seed-2.1-lite,800,2700"
 
 bar() {
   echo "=========================================================="
@@ -43,7 +43,7 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 echo
 
 bar; echo " 场景 6 - 宽容输入（全角逗号、多余空格、末尾多余分号）"; bar
-moon run cmd/main -- "2026-12-05， 合同模板 , doubao-seed-2.1-lite , 1200 , 800 ；" "doubao-seed-2.1-lite，800，2400" 10000
+moon run cmd/main -- "2026-12-05， 合同模板 , doubao-seed-2.1-lite , 1200 , 800 ；" "doubao-seed-2.1-lite，800，2700" 10000
 echo
 
 bar; echo " 测试"; bar
