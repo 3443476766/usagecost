@@ -1,8 +1,16 @@
 @echo off
 rem ============================================================
 rem  usagecost - one-click demo for Windows
-rem  Switches console to UTF-8 first, otherwise Chinese output
-rem  is decoded as GBK and lines get glued together.
+rem
+rem  This file intentionally stays ASCII-only:
+rem  cmd.exe parses the batch file with the system code page, so
+rem  raw UTF-8 Chinese inside a .bat breaks the syntax. Project
+rem  names here are ASCII; the Chinese equivalents are in the
+rem  README and in run_demo.sh. The report body itself is still
+rem  Chinese because it is printed by moon after chcp 65001.
+rem
+rem  Sample price: doubao-seed-2.1-lite, 0.80 / 2.40 CNY per M
+rem  tokens -> 800 / 2400 micro-CNY per 1k tokens.
 rem ============================================================
 chcp 65001 >nul 2>nul
 cd /d "%~dp0"
@@ -16,46 +24,48 @@ if errorlevel 1 (
   exit /b 1
 )
 
-set USAGE=2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000
-set PRICE=gpt-4o-mini,150,600;deepseek-flash,28,42
+set USAGE=2026-12-05,contract,doubao-seed-2.1-lite,1200,800;2026-12-05,feedback,doubao-seed-2.1-lite,1500,600
+set PRICE=doubao-seed-2.1-lite,800,2400
 
 echo ==========================================================
 echo  Scenario 1 - one project, one model (no budget)
 echo ==========================================================
-moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500" "gpt-4o-mini,150,600"
+moon run cmd/main -- "2026-12-05,contract,doubao-seed-2.1-lite,1200,800" "%PRICE%"
 echo.
 
 echo ==========================================================
-echo  Scenario 2 - budget 1000, warn at 80 percent -^> normal
+echo  Scenario 2 - budget 10000, warn at 80 percent -^> normal
 echo ==========================================================
-moon run cmd/main -- "%USAGE%" "%PRICE%" 1000 --warn 80
+moon run cmd/main -- "%USAGE%" "%PRICE%" 10000 --warn 80
 echo [exit code] %ERRORLEVEL%
 echo.
 
 echo ==========================================================
 echo  Scenario 3 - same budget, warn at 50 percent -^> WARNING
 echo ==========================================================
-moon run cmd/main -- "%USAGE%" "%PRICE%" 1000 --warn 50
+moon run cmd/main -- "%USAGE%" "%PRICE%" 10000 --warn 50
 echo [exit code] %ERRORLEVEL%
 echo.
 
 echo ==========================================================
-echo  Scenario 4 - budget 500, warn at 80 percent -^> OVER BUDGET
+echo  Scenario 4 - budget 5000, warn at 80 percent -^> OVER BUDGET
 echo ==========================================================
-moon run cmd/main -- "%USAGE%" "%PRICE%" 500 --warn 80
+moon run cmd/main -- "%USAGE%" "%PRICE%" 5000 --warn 80
 echo [exit code] %ERRORLEVEL%
 echo.
 
 echo ==========================================================
 echo  Scenario 5 - CSV output
 echo ==========================================================
-moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-flash,2000,1000" "%PRICE%" --csv
+moon run cmd/main -- "%USAGE%" "%PRICE%" --csv
 echo.
 
 echo ==========================================================
-echo  Scenario 6 - tolerant input (full-width commas, spaces)
+echo  Scenario 6 - tolerant input (extra spaces, trailing semicolon)
 echo ==========================================================
-moon run cmd/main -- "2026-12-01, alpha , gpt-4o-mini , 1000 , 500 ;" "gpt-4o-mini,150,600" 1000
+rem  Full-width punctuation cannot live in this ASCII batch file.
+rem  It is covered by run_demo.sh and by the test suite instead.
+moon run cmd/main -- "2026-12-05, contract , doubao-seed-2.1-lite , 1200 , 800 ;" "doubao-seed-2.1-lite,800,2400" 10000
 echo.
 
 echo ==========================================================
