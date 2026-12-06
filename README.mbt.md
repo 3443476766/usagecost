@@ -14,8 +14,8 @@ moon test
 
 # 2. 跑一份报表
 moon run cmd/main -- \
-  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000" \
-  "gpt-4o-mini,150,600;deepseek-chat,28,42" \
+  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000" \
+  "gpt-4o-mini,150,600;deepseek-flash,28,42" \
   1000
 ```
 
@@ -32,7 +32,7 @@ usagecost 报表
 
 按模型
   gpt-4o-mini  0.000450 元
-  deepseek-chat  0.000098 元
+  deepseek-flash  0.000098 元
 
 预算: 0.001000 元 -> 正常
 ```

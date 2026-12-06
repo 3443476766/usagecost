@@ -51,7 +51,7 @@ cd usagecost          # 换成你实际克隆下来的路径
 **方式 B：手敲一条完整命令**
 
 ```bash
-moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000" "gpt-4o-mini,150,600;deepseek-chat,28,42" 1000 --warn 80
+moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000" "gpt-4o-mini,150,600;deepseek-flash,28,42" 1000 --warn 80
 ```
 
 **方式 C：先跑测试，确认环境没问题**
@@ -79,7 +79,7 @@ usagecost 报表
 
 按模型
   gpt-4o-mini  0.000450 元
-  deepseek-chat  0.000098 元
+  deepseek-flash  0.000098 元
 
 预算: 0.001000 元 -> 正常 (已用 54.8%，预警线 80%)
 ```
@@ -120,6 +120,10 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 | `--no-color` | 否 | 关掉横幅颜色，**重定向到文件时建议加** |
 
 两个数值列的单位都是「**微元 / 千 token**」。换算：某模型 0.15 元 / 百万 token → 150 微元 / 千 token。
+
+> 本文出现的模型名与单价都是演示用的假设值，**不是厂商当前报价**。填真实单价时注意两点：
+> 一是币种，部分厂商（如 DeepSeek）官方标价是**美元**，直接填进去算出来的就是美元而非人民币；
+> 二是缓存命中价通常远低于未命中价，本工具只有「输入 / 输出」两列，需要自行折算成加权均价再填。
 
 ### 预算三态
 
@@ -201,7 +205,7 @@ beta,98,0.000098
 
 ```
 2026-12-01 alpha gpt-4o-mini in=1000 out=500
-2026-12-01 beta  deepseek-chat in=2000 out=1000
+2026-12-01 beta  deepseek-flash in=2000 out=1000
 ```
 
 手工拼成：
@@ -215,7 +219,7 @@ beta,98,0.000098
 价格表同理，改价格就改这一串，**不用重新编译**：
 
 ```
-gpt-4o-mini,150,600;deepseek-chat,28,42
+gpt-4o-mini,150,600;deepseek-flash,28,42
 ```
 
 更多可直接复制的场景见 [`examples/README.md`](examples/README.md)。
