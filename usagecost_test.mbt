@@ -35,7 +35,7 @@ test "零用量不产生花费" {
 
 ///|
 test "按项目归集：同名相加，异名分开" {
-  let pairs : Array[(String, Int)] = [("a", 100), ("b", 50), ("a", 25)]
+  let pairs : Array[(String, Int32)] = [("a", 100), ("b", 50), ("a", 25)]
   let got = @usagecost.group_sum(pairs)
   assert_eq(got.length(), 2)
   assert_eq(got[0].0, "a")
@@ -76,7 +76,7 @@ test "解析用量行：字段个数不对要报错" {
 ///|
 test "未知模型必须报错，不做静默兜底" {
   let prices : Array[@usagecost.Price] = [
-    { model: "a", input_micro_per_ktoken: 1, output_micro_per_ktoken: 2 },
+    { model: "a", input_micro_per_ktoken: 1, output_micro_per_ktoken: 2, },
   ]
   let caught = try {
     let _ = @usagecost.find_price(prices, "b")
@@ -133,7 +133,9 @@ test "已用比例：保留一位小数并向下截断" {
 
 ///|
 test "解析宽容：全角逗号与字段空格" {
-  let u = @usagecost.parse_usage_line("2026-12-01， alpha , gpt-4o-mini , 1000 , 500")
+  let u = @usagecost.parse_usage_line(
+    "2026-12-01， alpha , gpt-4o-mini , 1000 , 500",
+  )
   assert_eq(u.date, "2026-12-01")
   assert_eq(u.project, "alpha")
   assert_eq(u.model, "gpt-4o-mini")
