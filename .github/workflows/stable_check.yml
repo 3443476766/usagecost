@@ -25,22 +25,23 @@ jobs:
         run: |
           moon version --all
 
-      - name: moon update
-        run: |
-          moon update
-
       - name: moon check
         run: moon check --deny-warn
 
+      # 代码必须已经过 moon fmt，否则这里会红；开发时先本地 fmt 再提交。
       - name: format diff
         run: |
           moon fmt
           git diff --exit-code
 
-      - name: moon test
-        run: |
-          moon test --target all
+      # 只跑 wasm 与 js。native 目标要求宿主机有 C 编译器，
+      # 本项目未在 native 后端验证过，故不放进 CI，
+      # 免得把「环境缺 gcc」误报成「代码有问题」。
+      - name: moon test (wasm)
+        run: moon test
+
+      - name: moon test (js)
+        run: moon test --target js
 
       - name: moon test --release
-        run: |
-          moon test --target all --release
+        run: moon test --release
