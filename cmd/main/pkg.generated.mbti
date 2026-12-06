@@ -6,6 +6,8 @@ package "3443476766/usagecost/cmd/main"
 // Errors
 
 // Types and methods
+type Config
+
 type Report
 
 // Type aliases

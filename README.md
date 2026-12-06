@@ -106,7 +106,7 @@ usagecost 报表
 ## 三、完整用法
 
 ```
-moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color]
+moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color] [--version]
 ```
 
 ### 参数
@@ -119,6 +119,7 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 | `--warn 百分比` | 否 | 用到预算的百分之几开始预警，如 `--warn 80` |
 | `--csv` | 否 | 报表末尾追加 CSV 段，方便粘进 Excel |
 | `--no-color` | 否 | 关掉横幅颜色，**重定向到文件时建议加** |
+| `--version` | 否 | 打印版本号与仓库地址后退出，不看报表 |
 
 > 三个选项都必须写在 `--` 之后。写在前面会被 `moon run` 当成自己的参数截走，位置整体错位（常见报错是 `price line needs 3 fields ... got 5`）。
 
@@ -309,7 +310,7 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 28 个测试全绿
+moon test                                                        # 34 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```

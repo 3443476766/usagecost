@@ -293,3 +293,72 @@ test "记录拆分：空行与连续分隔符不产生空记录" {
   )
   assert_eq(split_records("  \n；; \n").length(), 0)
 }
+
+///|
+/// 选项名写错时要报「未知选项」，不能悄悄当成预算参数。
+test "参数解析：未知选项直接报错" {
+  let caught = try {
+    let _ = parse_args(["usagecost", "2026-12-01,a,m,1,2", "m,1,2", "--csvv"])
+    false
+  } catch {
+    Failure(msg) => msg.contains("未知选项") && msg.contains("--csvv")
+    _ => false
+  }
+  assert_true(caught)
+}
+
+///|
+/// `--warn abc` 以前会 panic 成 `invalid syntax`，现在必须是可读报错。
+test "参数解析：--warn 后面不是整数时给出可读报错" {
+  let caught = try {
+    let _ = parse_args(["usagecost", "u", "p", "--warn", "abc"])
+    false
+  } catch {
+    Failure(msg) => msg.contains("预警线必须是 0-100 的整数")
+    _ => false
+  }
+  assert_true(caught)
+}
+
+///|
+test "参数解析：--warn 缺值时提示需要整数" {
+  let caught = try {
+    let _ = parse_args(["usagecost", "u", "p", "--warn"])
+    false
+  } catch {
+    Failure(msg) => msg.contains("需要跟一个 0-100 的整数")
+    _ => false
+  }
+  assert_true(caught)
+}
+
+///|
+/// 选项写在哪一段都行，位置参数顺序不乱。
+test "参数解析：选项与位置参数可以交错" {
+  let cfg = parse_args([
+    "usagecost", "--csv", "2026-12-01,a,m,1,2", "--no-color", "m,1,2", "--warn",
+    "80",
+  ])
+  assert_eq(cfg.positional.length(), 2)
+  assert_eq(cfg.positional[0], "2026-12-01,a,m,1,2")
+  assert_eq(cfg.positional[1], "m,1,2")
+  assert_eq(cfg.warn_percent, 80)
+  assert_true(cfg.with_csv)
+  assert_false(cfg.color)
+  assert_false(cfg.show_version)
+}
+
+///|
+test "参数解析：--version 单独生效，不需要位置参数" {
+  let cfg = parse_args(["usagecost", "--version"])
+  assert_true(cfg.show_version)
+  assert_eq(cfg.positional.length(), 0)
+}
+
+///|
+/// 预算字段不是整数时，报错要指向预算，而不是笼统的 invalid syntax。
+test "预算不是整数：报错指向预算字段" {
+  let got = text_of("2026-12-01,a,m,1,2", "m,1,2", Some("10x"), 0, false)
+  assert_true(got.contains("预算必须是整数微元"))
+  assert_true(got.contains("10x"))
+}
