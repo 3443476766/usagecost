@@ -83,6 +83,7 @@ fn print_usage() -> Unit {
   )
   println("--csv   : 可选，在报表末尾追加 CSV 便于二次处理")
   println("--no-color: 可选，关闭预警横幅的终端颜色")
+  println("--version : 可选，打印版本号与仓库地址后退出")
   println("")
   println(
     "输入宽容度: 全角逗号/分号、字段两侧空格、换行分隔、末尾多余分隔符均可接受",
@@ -147,7 +148,12 @@ fn build_report(
   let mut code = 0
   match budget_arg {
     Some(text) => {
-      let limit = @string.parse_int(text).to_int()
+      let limit : Int32 = @string.parse_int(text).to_int() catch {
+        _ =>
+          raise Failure(
+            "预算必须是整数微元（1 元 = 1000000 微元）: " + text,
+          )
+      }
       let v = @lib.verdict_with_warn(total, limit, warn_percent)
       out = out + "\n"
       out = out + "预算: " + @lib.fmt_micro(v.limit_micro) + " 元 -> "
@@ -194,11 +200,30 @@ fn report_or_error(
 }
 
 ///|
-fn main {
-  let args = @env.args()
+/// 版本号与仓库地址。`moon.mod` 里也有一份版本号，改版本时两处一起改。
+let version : String = "0.1.0"
+
+///|
+let repo_url : String = "https://github.com/3443476766/usagecost"
+
+///|
+/// 命令行解析结果。把「读参数」和「算报表」拆开，前者可以单独测。
+struct Config {
+  positional : Array[String]
+  warn_percent : Int32
+  with_csv : Bool
+  color : Bool
+  show_version : Bool
+}
+
+///|
+/// 解析命令行。选项名写错、`--warn` 后面的值不是整数时给出可读报错，
+/// 而不是把它当成位置参数，最后变成看不懂的 `invalid syntax`。
+fn parse_args(args : Array[String]) -> Config raise {
   let positional : Array[String] = []
   let mut with_csv = false
   let mut color = true
+  let mut show_version = false
   let mut warn_percent = 0
   let mut i = 1
   while i < args.length() {
@@ -209,28 +234,82 @@ fn main {
     } else if a == "--no-color" {
       color = false
       i = i + 1
-    } else if a == "--warn" && i + 1 < args.length() {
-      let raw = @string.parse_int(args[i + 1]).to_int()
-      warn_percent = if raw < 0 { 0 } else if raw > 100 { 100 } else { raw }
+    } else if a == "--version" {
+      show_version = true
+      i = i + 1
+    } else if a == "--warn" {
+      if i + 1 >= args.length() {
+        raise Failure(
+          "选项 --warn 需要跟一个 0-100 的整数，例如 --warn 80",
+        )
+      }
+      let raw : Int32? = Some(@string.parse_int(args[i + 1]).to_int()) catch {
+        _ => None
+      }
+      match raw {
+        Some(n) =>
+          warn_percent = if n < 0 { 0 } else if n > 100 { 100 } else { n }
+        None =>
+          raise Failure("预警线必须是 0-100 的整数: " + args[i + 1])
+      }
       i = i + 2
+    } else if a.has_prefix("--") {
+      raise Failure(
+        "未知选项: " +
+        a +
+        "（可用: --warn 百分比 / --csv / --no-color / --version）",
+      )
     } else {
       positional.push(a)
       i = i + 1
     }
   }
-  if positional.length() < 2 {
+  Config::{ positional, warn_percent, with_csv, color, show_version, }
+}
+
+///|
+/// 按配置产出退出码：打印结果或用法，返回 0/1/2/3。
+fn run(cfg : Config) -> Int32 {
+  if cfg.show_version {
+    println("usagecost " + version)
+    println(repo_url)
+    0
+  } else if cfg.positional.length() < 2 {
     print_usage()
-    @env.exit(0)
+    0
+  } else {
+    let budget = if cfg.positional.length() >= 3 {
+      Some(cfg.positional[2])
+    } else {
+      None
+    }
+    let report = report_or_error(
+      cfg.positional[0],
+      cfg.positional[1],
+      budget,
+      cfg.warn_percent,
+      cfg.with_csv,
+      cfg.color,
+    )
+    println(report.text)
+    report.code
   }
-  let budget = if positional.length() >= 3 { Some(positional[2]) } else { None }
-  let report = report_or_error(
-    positional[0],
-    positional[1],
-    budget,
-    warn_percent,
-    with_csv,
-    color,
-  )
-  println(report.text)
-  @env.exit(report.code)
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let parsed : Config? = Some(parse_args(args)) catch {
+    Failure(msg) => {
+      println("错误: " + msg)
+      println("")
+      print_usage()
+      None
+    }
+    _ => None
+  }
+  match parsed {
+    None => @env.exit(3)
+    Some(cfg) => @env.exit(run(cfg))
+  }
 }
