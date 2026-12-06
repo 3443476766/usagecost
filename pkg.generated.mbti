@@ -1,0 +1,56 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "3443476766/usagecost"
+
+// Values
+pub fn cost_micro(Usage, Price) -> Int32
+
+pub fn find_price(Array[Price], String) -> Price raise
+
+pub fn fmt_micro(Int32) -> String
+
+pub fn fmt_percent(Int32, Int32) -> String
+
+pub fn group_sum(Array[(String, Int32)]) -> Array[(String, Int32)]
+
+pub fn parse_price_line(String) -> Price raise
+
+pub fn parse_usage_line(String) -> Usage raise
+
+pub fn render_csv(Array[(String, Int32)]) -> String
+
+pub fn render_rows(String, Array[(String, Int32)]) -> String
+
+pub fn total_micro(Array[Int32]) -> Int32
+
+pub fn verdict(Int32, Int32) -> Verdict
+
+pub fn verdict_with_warn(Int32, Int32, Int32) -> Verdict
+
+// Errors
+
+// Types and methods
+pub(all) struct Price {
+  model : String
+  input_micro_per_ktoken : Int32
+  output_micro_per_ktoken : Int32
+}
+
+pub(all) struct Usage {
+  date : String
+  project : String
+  model : String
+  input_tokens : Int32
+  output_tokens : Int32
+}
+
+pub(all) struct Verdict {
+  spent_micro : Int32
+  limit_micro : Int32
+  warn_micro : Int32
+  over : Bool
+  warn : Bool
+}
+
+// Type aliases
+
+// Traits
