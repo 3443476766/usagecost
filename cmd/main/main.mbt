@@ -87,12 +87,15 @@ fn print_usage() -> Unit {
   println(
     "输入宽容度: 全角逗号/分号、字段两侧空格、换行分隔、末尾多余分隔符均可接受",
   )
+  println(
+    "注意    : --warn / --csv / --no-color 必须写在 -- 之后，写前面会被 moon 截走导致参数错位",
+  )
   println("")
   println("退出码: 0 正常 / 1 预警 / 2 超支 / 3 输入有误")
   println("")
   println("示例:")
   println(
-    "  moon run cmd/main -- \"2026-12-01,demo,gpt-4o-mini,1000,500\" \"gpt-4o-mini,150,600\" 1000 --warn 80",
+    "  moon run cmd/main -- \"2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800\" \"doubao-seed-2.1-lite,800,2700\" 10000 --warn 80",
   )
 }
 
