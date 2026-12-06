@@ -1,0 +1,232 @@
+///|
+/// 把 `a;b;c` 这样的记录串切成一条条记录，跳过空段。
+/// 除半角分号外，也接受全角分号和换行，方便直接把多行内容粘进参数。
+fn split_records(text : String) -> Array[String] {
+  let out : Array[String] = []
+  for line in text.split("\n") {
+    for half in line.split("；") {
+      for part in half.split(";") {
+        let t = part.trim()
+        if t != "" {
+          out.push(t.to_owned())
+        }
+      }
+    }
+  }
+  out
+}
+
+///|
+/// 一份报表：正文 + 退出码。
+/// 退出码约定：0 正常，1 预警，2 超支，3 输入有误。
+struct Report {
+  text : String
+  code : Int
+}
+
+///|
+/// 横幅的上下边框。抽成常量，避免正文拼接时重复书写。
+let banner_rule : String = "============================================================\n"
+
+///|
+/// 预警 / 超支时打印的醒目横幅，用等号框住，不依赖边框对齐。
+fn banner(
+  limit_micro : Int,
+  spent_micro : Int,
+  warn_percent : Int,
+  warn : Bool,
+  color : Bool,
+) -> String {
+  let line = banner_rule
+  let body = if warn {
+    "  [预警] 已用 " +
+    @lib.fmt_percent(spent_micro, limit_micro) +
+    "，预警线 " +
+    warn_percent.to_string() +
+    "%，距预算还剩 " +
+    @lib.fmt_micro(limit_micro - spent_micro) +
+    " 元\n"
+  } else {
+    "  [超支] 已用 " +
+    @lib.fmt_percent(spent_micro, limit_micro) +
+    "，超出 " +
+    @lib.fmt_micro(spent_micro - limit_micro) +
+    " 元\n"
+  }
+  if color {
+    let code = if warn {
+      "\u{1b}[33m"
+    } else {
+      "\u{1b}[31m"
+    }
+    code + line + body + line + "\u{1b}[0m"
+  } else {
+    line + body + line
+  }
+}
+
+///|
+/// 打印用法说明。
+fn print_usage() -> Unit {
+  println("usagecost - LLM 用量成本核算")
+  println("")
+  println("用法:")
+  println("  moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color]")
+  println("")
+  println("用量记录: date,project,model,input_tokens,output_tokens，多条用 ; 分隔")
+  println("单价表  : model,input_micro_per_ktoken,output_micro_per_ktoken，多条用 ; 分隔")
+  println("预算    : 可选，单位微元（1 元 = 1000000 微元）")
+  println("--warn  : 可选，达到预算的百分之几就预警，例如 --warn 80")
+  println("--csv   : 可选，在报表末尾追加 CSV 便于二次处理")
+  println("--no-color: 可选，关闭预警横幅的终端颜色")
+  println("")
+  println("输入宽容度: 全角逗号/分号、字段两侧空格、换行分隔、末尾多余分隔符均可接受")
+  println("")
+  println("退出码: 0 正常 / 1 预警 / 2 超支 / 3 输入有误")
+  println("")
+  println("示例:")
+  println("  moon run cmd/main -- \"2026-12-01,demo,gpt-4o-mini,1000,500\" \"gpt-4o-mini,150,600\" 1000 --warn 80")
+}
+
+///|
+/// 按参数算出一份报表。所有输入都来自命令行参数，不读文件、不联网。
+fn build_report(
+  usage_arg : String,
+  price_arg : String,
+  budget_arg : String?,
+  warn_percent : Int,
+  with_csv : Bool,
+  color : Bool,
+) -> Report raise {
+  let usage_lines = split_records(usage_arg)
+  let price_lines = split_records(price_arg)
+  if usage_lines.length() == 0 {
+    raise Failure("没有用量记录")
+  }
+  if price_lines.length() == 0 {
+    raise Failure("没有单价记录")
+  }
+  let prices : Array[@lib.Price] = []
+  for line in price_lines {
+    prices.push(@lib.parse_price_line(line))
+  }
+  let by_project : Array[(String, Int)] = []
+  let by_model : Array[(String, Int)] = []
+  let mut total = 0
+  for line in usage_lines {
+    let u = @lib.parse_usage_line(line)
+    let p = @lib.find_price(prices, u.model)
+    let c = @lib.cost_micro(u, p)
+    total = total + c
+    by_project.push((u.project, c))
+    by_model.push((u.model, c))
+  }
+  let mut out = "usagecost 报表\n"
+  out = out + "记录数: " + usage_lines.length().to_string() + "\n"
+  out = out + "总花费: " + @lib.fmt_micro(total) + " 元 (" + total.to_string() + " 微元)\n"
+  out = out + "\n"
+  out = out + @lib.render_rows("按项目", @lib.group_sum(by_project))
+  out = out + "\n"
+  out = out + @lib.render_rows("按模型", @lib.group_sum(by_model))
+  let mut code = 0
+  match budget_arg {
+    Some(text) => {
+      let limit = @string.parse_int(text).to_int()
+      let v = @lib.verdict_with_warn(total, limit, warn_percent)
+      out = out + "\n"
+      out = out + "预算: " + @lib.fmt_micro(v.limit_micro) + " 元 -> "
+      out = out + (if v.over {
+        "超支"
+      } else if v.warn {
+        "预警"
+      } else {
+        "正常"
+      })
+      if warn_percent > 0 {
+        out = out + " (已用 " + @lib.fmt_percent(v.spent_micro, v.limit_micro) + "，预警线 "
+        out = out + warn_percent.to_string() + "%)"
+      }
+      out = out + "\n"
+      if v.over || v.warn {
+        out = out + "\n"
+        out = out + banner(v.limit_micro, v.spent_micro, warn_percent, v.warn, color)
+      }
+      code = if v.over {
+        2
+      } else if v.warn {
+        1
+      } else {
+        0
+      }
+    }
+    None => ()
+  }
+  if with_csv {
+    out = out + "\n"
+    out = out + @lib.render_csv(@lib.group_sum(by_project))
+  }
+  Report::{ text: out, code }
+}
+
+///|
+/// 把异常转成可读文本，保证命令行任何输入都有输出、不会崩。
+fn report_or_error(
+  usage_arg : String,
+  price_arg : String,
+  budget_arg : String?,
+  warn_percent : Int,
+  with_csv : Bool,
+  color : Bool,
+) -> Report {
+  try {
+    build_report(usage_arg, price_arg, budget_arg, warn_percent, with_csv, color)
+  } catch {
+    Failure(msg) => Report::{ text: "错误: " + msg + "\n", code: 3 }
+    _ => Report::{ text: "错误: 无法解析输入\n", code: 3 }
+  }
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let positional : Array[String] = []
+  let mut with_csv = false
+  let mut color = true
+  let mut warn_percent = 0
+  let mut i = 1
+  while i < args.length() {
+    let a = args[i]
+    if a == "--csv" {
+      with_csv = true
+      i = i + 1
+    } else if a == "--no-color" {
+      color = false
+      i = i + 1
+    } else if a == "--warn" && i + 1 < args.length() {
+      let raw = @string.parse_int(args[i + 1]).to_int()
+      warn_percent = if raw < 0 {
+        0
+      } else if raw > 100 {
+        100
+      } else {
+        raw
+      }
+      i = i + 2
+    } else {
+      positional.push(a)
+      i = i + 1
+    }
+  }
+  if positional.length() < 2 {
+    print_usage()
+    @env.exit(0)
+  }
+  let budget = if positional.length() >= 3 {
+    Some(positional[2])
+  } else {
+    None
+  }
+  let report = report_or_error(positional[0], positional[1], budget, warn_percent, with_csv, color)
+  println(report.text)
+  @env.exit(report.code)
+}

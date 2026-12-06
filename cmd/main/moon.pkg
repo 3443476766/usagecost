@@ -1,0 +1,7 @@
+import {
+  "3443476766/usagecost" @lib,
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
