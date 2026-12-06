@@ -1,0 +1,246 @@
+///|
+/// 测试用的薄封装：只取报表正文，颜色关闭，便于逐字比对。
+fn text_of(
+  usage_arg : String,
+  price_arg : String,
+  budget_arg : String?,
+  warn_percent : Int,
+  with_csv : Bool,
+) -> String {
+  report_or_error(usage_arg, price_arg, budget_arg, warn_percent, with_csv, false).text
+}
+
+///|
+/// 报表内容逐字比对：给定输入，输出必须完全一致。
+test "报表：两项目两模型，逐字一致" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000",
+    "gpt-4o-mini,150,600;deepseek-chat,28,42",
+    Some("1000"),
+    0,
+    false,
+  )
+  let want = "usagecost 报表\n" +
+    "记录数: 2\n" +
+    "总花费: 0.000548 元 (548 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "  beta  0.000098 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "  deepseek-chat  0.000098 元\n" +
+    "\n" +
+    "预算: 0.001000 元 -> 正常\n"
+  assert_eq(got, want)
+}
+
+///|
+/// 预算小于花费时必须判超支，且预算值原样回显。
+test "超支判定：预算 100 微元，花费 450 微元" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,1000,500",
+    "gpt-4o-mini,150,600",
+    Some("100"),
+    0,
+    false,
+  )
+  let want = "usagecost 报表\n" +
+    "记录数: 1\n" +
+    "总花费: 0.000450 元 (450 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "\n" +
+    "预算: 0.000100 元 -> 超支\n" +
+    "\n" +
+    banner_rule +
+    "  [超支] 已用 450.0%，超出 0.000350 元\n" +
+    banner_rule
+  assert_eq(got, want)
+}
+
+///|
+/// 零用量不产生花费，也不应报错。
+test "零用量：总花费为 0" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,0,0",
+    "gpt-4o-mini,150,600",
+    None,
+    0,
+    false,
+  )
+  let want = "usagecost 报表\n" +
+    "记录数: 1\n" +
+    "总花费: 0.000000 元 (0 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000000 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000000 元\n"
+  assert_eq(got, want)
+}
+
+///|
+/// CSV 追加在报表末尾，字段为 key,amount_micro,amount_yuan。
+test "CSV 追加：按项目汇总" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,1000,500",
+    "gpt-4o-mini,150,600",
+    None,
+    0,
+    true,
+  )
+  let want = "usagecost 报表\n" +
+    "记录数: 1\n" +
+    "总花费: 0.000450 元 (450 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "\n" +
+    "key,amount_micro,amount_yuan\n" +
+    "alpha,450,0.000450\n"
+  assert_eq(got, want)
+}
+
+///|
+/// 未知模型必须明确报错，不能静默算成 0。
+test "未知模型：明确报错" {
+  let got = text_of(
+    "2026-12-01,alpha,no-such-model,10,10",
+    "gpt-4o-mini,150,600",
+    None,
+    0,
+    false,
+  )
+  assert_eq(got, "错误: unknown model: no-such-model\n")
+}
+
+///|
+/// 用量记录为空时给出可读错误，而不是空报表。
+test "空用量记录：报错而不是空报表" {
+  let got = text_of(";", "gpt-4o-mini,150,600", None, 0, false)
+  assert_eq(got, "错误: 没有用量记录\n")
+}
+
+///|
+/// 单价表为空时同样明确报错。
+test "空单价表：报错" {
+  let got = text_of("2026-12-01,a,gpt-4o-mini,10,10", ";", None, 0, false)
+  assert_eq(got, "错误: 没有单价记录\n")
+}
+
+///|
+/// 字段数不足时，错误信息要包含实际字段数与原始行，便于定位。
+test "字段不足：错误信息含原始行" {
+  let got = text_of("2026-12-01,alpha", "gpt-4o-mini,150,600", None, 0, false)
+  assert_eq(
+    got,
+    "错误: usage line needs 5 fields (date,project,model,input_tokens,output_tokens), got 2: 2026-12-01,alpha\n",
+  )
+}
+
+///|
+/// 启用预警且已用比例越过预警线时，判定为预警并回显已用比例与预警线。
+test "预警：已用 90% 越过 80% 预警线" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,1000,500",
+    "gpt-4o-mini,150,600",
+    Some("500"),
+    80,
+    false,
+  )
+  let want = "usagecost 报表\n" +
+    "记录数: 1\n" +
+    "总花费: 0.000450 元 (450 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "\n" +
+    "预算: 0.000500 元 -> 预警 (已用 90.0%，预警线 80%)\n" +
+    "\n" +
+    banner_rule +
+    "  [预警] 已用 90.0%，预警线 80%，距预算还剩 0.000050 元\n" +
+    banner_rule
+  assert_eq(got, want)
+}
+
+///|
+/// 启用预警但未达预警线时仍是正常，同时回显已用比例。
+test "预警：已用 45% 未到 80% 判正常" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,1000,500",
+    "gpt-4o-mini,150,600",
+    Some("1000"),
+    80,
+    false,
+  )
+  assert_eq(got, "usagecost 报表\n" +
+    "记录数: 1\n" +
+    "总花费: 0.000450 元 (450 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "\n" +
+    "预算: 0.001000 元 -> 正常 (已用 45.0%，预警线 80%)\n")
+}
+
+///|
+/// 全角逗号与多余空格不应导致报表失败。
+test "宽容输入：全角逗号与空格仍能出报表" {
+  let got = text_of(
+    "2026-12-01， alpha , gpt-4o-mini , 1000 , 500 ;",
+    "gpt-4o-mini，150，600",
+    Some("1000"),
+    0,
+    false,
+  )
+  assert_eq(got, "usagecost 报表\n" +
+    "记录数: 1\n" +
+    "总花费: 0.000450 元 (450 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "\n" +
+    "预算: 0.001000 元 -> 正常\n")
+}
+
+///|
+/// 换行分隔的多条记录等价于分号分隔。
+test "宽容输入：换行分隔多条记录" {
+  let got = text_of(
+    "2026-12-01,alpha,gpt-4o-mini,1000,500\n2026-12-01,beta,deepseek-chat,2000,1000",
+    "gpt-4o-mini,150,600;deepseek-chat,28,42",
+    None,
+    0,
+    false,
+  )
+  assert_eq(got, "usagecost 报表\n" +
+    "记录数: 2\n" +
+    "总花费: 0.000548 元 (548 微元)\n" +
+    "\n" +
+    "按项目\n" +
+    "  alpha  0.000450 元\n" +
+    "  beta  0.000098 元\n" +
+    "\n" +
+    "按模型\n" +
+    "  gpt-4o-mini  0.000450 元\n" +
+    "  deepseek-chat  0.000098 元\n")
+}
