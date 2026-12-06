@@ -34,9 +34,11 @@ jobs:
           moon fmt
           git diff --exit-code
 
-      # 只跑 wasm 与 js。native 目标要求宿主机有 C 编译器，
-      # 本项目未在 native 后端验证过，故不放进 CI，
-      # 免得把「环境缺 gcc」误报成「代码有问题」。
+      # 只跑 wasm 与 js。native 后端是**需要** C 编译器的：
+      # moon 会依次尝试 cc / gcc / clang 来编译 runtime，找不到就报
+      # "no system C compiler found"。本项目目标是 wasm，CI 不覆盖 native，
+      # 免得把「环境缺 C 编译器」误报成「代码有问题」。
+      # 若要在本机验证 native，先装好 gcc/clang，再跑 moon test --target native。
       - name: moon test (wasm)
         run: moon test
 
