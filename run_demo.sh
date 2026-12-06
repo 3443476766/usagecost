@@ -9,8 +9,8 @@ if ! command -v moon >/dev/null 2>&1; then
   exit 1
 fi
 
-USAGE="2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000"
-PRICE="gpt-4o-mini,150,600;deepseek-chat,28,42"
+USAGE="2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000"
+PRICE="gpt-4o-mini,150,600;deepseek-flash,28,42"
 
 bar() {
   echo "=========================================================="
@@ -36,7 +36,7 @@ echo "[退出码] $?"
 echo
 
 bar; echo " 场景 5 - CSV 输出"; bar
-moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-chat,2000,1000" "$PRICE" --csv
+moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-flash,2000,1000" "$PRICE" --csv
 echo
 
 bar; echo " 场景 6 - 宽容输入（多余空格、末尾多余分号）"; bar

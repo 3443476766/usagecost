@@ -16,8 +16,8 @@ if errorlevel 1 (
   exit /b 1
 )
 
-set USAGE=2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000
-set PRICE=gpt-4o-mini,150,600;deepseek-chat,28,42
+set USAGE=2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000
+set PRICE=gpt-4o-mini,150,600;deepseek-flash,28,42
 
 echo ==========================================================
 echo  Scenario 1 - one project, one model (no budget)
@@ -49,7 +49,7 @@ echo.
 echo ==========================================================
 echo  Scenario 5 - CSV output
 echo ==========================================================
-moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-chat,2000,1000" "%PRICE%" --csv
+moon run cmd/main -- "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-flash,2000,1000" "%PRICE%" --csv
 echo.
 
 echo ==========================================================
