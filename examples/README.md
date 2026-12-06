@@ -28,8 +28,8 @@ usagecost 报表
 
 ```bash
 moon run cmd/main -- \
-  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000" \
-  "gpt-4o-mini,150,600;deepseek-chat,28,42" \
+  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000" \
+  "gpt-4o-mini,150,600;deepseek-flash,28,42" \
   1000
 ```
 
@@ -44,7 +44,7 @@ usagecost 报表
 
 按模型
   gpt-4o-mini  0.000450 元
-  deepseek-chat  0.000098 元
+  deepseek-flash  0.000098 元
 
 预算: 0.001000 元 -> 正常
 ```
@@ -55,8 +55,8 @@ usagecost 报表
 
 ```bash
 moon run cmd/main -- \
-  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-chat,2000,1000" \
-  "gpt-4o-mini,150,600;deepseek-chat,28,42" \
+  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-02,alpha,deepseek-flash,2000,1000" \
+  "gpt-4o-mini,150,600;deepseek-flash,28,42" \
   --csv
 ```
 
@@ -71,8 +71,8 @@ alpha,548,0.000548
 
 ```bash
 moon run cmd/main -- \
-  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000" \
-  "gpt-4o-mini,150,600;deepseek-chat,28,42" \
+  "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000" \
+  "gpt-4o-mini,150,600;deepseek-flash,28,42" \
   1000 --warn 50
 ```
 
@@ -87,7 +87,7 @@ usagecost 报表
 
 按模型
   gpt-4o-mini  0.000450 元
-  deepseek-chat  0.000098 元
+  deepseek-flash  0.000098 元
 
 预算: 0.001000 元 -> 预警 (已用 54.8%，预警线 50%)
 
@@ -117,8 +117,8 @@ moon run cmd/main -- \
 # 用换行分隔多条记录
 moon run cmd/main -- \
 "2026-12-01,alpha,gpt-4o-mini,1000,500
-2026-12-01,beta,deepseek-chat,2000,1000" \
-  "gpt-4o-mini,150,600;deepseek-chat,28,42"
+2026-12-01,beta,deepseek-flash,2000,1000" \
+  "gpt-4o-mini,150,600;deepseek-flash,28,42"
 ```
 
 ## 怎么把真实日志变成这些参数
