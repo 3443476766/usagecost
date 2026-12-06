@@ -1,0 +1,150 @@
+///|
+test "单笔计价：整数微元，逐元精确" {
+  let u : @usagecost.Usage = {
+    date: "2026-12-01",
+    project: "demo",
+    model: "gpt-4o-mini",
+    input_tokens: 1000,
+    output_tokens: 500,
+  }
+  let p : @usagecost.Price = {
+    model: "gpt-4o-mini",
+    input_micro_per_ktoken: 150,
+    output_micro_per_ktoken: 600,
+  }
+  // 输入 1000*150/1000 = 150；输出 500*600/1000 = 300；合计 450 微元
+  assert_eq(@usagecost.cost_micro(u, p), 450)
+}
+
+///|
+test "零用量不产生花费" {
+  let u : @usagecost.Usage = {
+    date: "2026-12-01",
+    project: "demo",
+    model: "m",
+    input_tokens: 0,
+    output_tokens: 0,
+  }
+  let p : @usagecost.Price = {
+    model: "m",
+    input_micro_per_ktoken: 150,
+    output_micro_per_ktoken: 600,
+  }
+  assert_eq(@usagecost.cost_micro(u, p), 0)
+}
+
+///|
+test "按项目归集：同名相加，异名分开" {
+  let pairs : Array[(String, Int)] = [("a", 100), ("b", 50), ("a", 25)]
+  let got = @usagecost.group_sum(pairs)
+  assert_eq(got.length(), 2)
+  assert_eq(got[0].0, "a")
+  assert_eq(got[0].1, 125)
+  assert_eq(got[1].0, "b")
+  assert_eq(got[1].1, 50)
+}
+
+///|
+test "预算判定：等于预算不算超支" {
+  assert_false(@usagecost.verdict(100, 100).over)
+  assert_true(@usagecost.verdict(101, 100).over)
+  assert_eq(@usagecost.verdict(101, 100).limit_micro, 100)
+}
+
+///|
+test "金额格式化：六位小数补零" {
+  assert_eq(@usagecost.fmt_micro(0), "0.000000")
+  assert_eq(@usagecost.fmt_micro(450), "0.000450")
+  assert_eq(@usagecost.fmt_micro(1000000), "1.000000")
+  assert_eq(@usagecost.fmt_micro(1234567), "1.234567")
+}
+
+///|
+test "解析用量行：字段个数不对要报错" {
+  let ok = @usagecost.parse_usage_line("2026-12-01,demo,m,10,20")
+  assert_eq(ok.project, "demo")
+  assert_eq(ok.input_tokens, 10)
+  let failed = try {
+    let _ = @usagecost.parse_usage_line("2026-12-01,demo,m")
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(failed)
+}
+
+///|
+test "未知模型必须报错，不做静默兜底" {
+  let prices : Array[@usagecost.Price] = [
+    { model: "a", input_micro_per_ktoken: 1, output_micro_per_ktoken: 2 },
+  ]
+  let caught = try {
+    let _ = @usagecost.find_price(prices, "b")
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(caught)
+}
+
+///|
+test "预警：未达预警线判正常" {
+  // 预算 1000，预警线 80% = 800；花费 450 < 800
+  let v = @usagecost.verdict_with_warn(450, 1000, 80)
+  assert_false(v.over)
+  assert_false(v.warn)
+  assert_eq(v.warn_micro, 800)
+}
+
+///|
+test "预警：正好等于预警线就告警" {
+  // 预算 1000，预警线 800；花费正好 800
+  let v = @usagecost.verdict_with_warn(800, 1000, 80)
+  assert_false(v.over)
+  assert_true(v.warn)
+}
+
+///|
+test "预警：超过预算时判超支，不再报预警" {
+  let v = @usagecost.verdict_with_warn(1200, 1000, 80)
+  assert_true(v.over)
+  assert_false(v.warn)
+}
+
+///|
+test "预警：阈值越界按边界处理" {
+  // 超过 100 视为 100：预警线等于预算，只有真到满额才告警
+  assert_eq(@usagecost.verdict_with_warn(1000, 1000, 150).warn_micro, 1000)
+  assert_true(@usagecost.verdict_with_warn(1000, 1000, 150).warn)
+  // 负数与 0 都表示不启用预警
+  assert_eq(@usagecost.verdict_with_warn(999, 1000, -10).warn_micro, 0)
+  assert_false(@usagecost.verdict_with_warn(999, 1000, -10).warn)
+}
+
+///|
+test "已用比例：保留一位小数并向下截断" {
+  assert_eq(@usagecost.fmt_percent(548, 1000), "54.8%")
+  assert_eq(@usagecost.fmt_percent(450, 1000), "45.0%")
+  assert_eq(@usagecost.fmt_percent(450, 100), "450.0%")
+  assert_eq(@usagecost.fmt_percent(0, 1000), "0.0%")
+  // 预算为 0 时不除零崩溃
+  assert_eq(@usagecost.fmt_percent(10, 0), "0.0%")
+}
+
+///|
+test "解析宽容：全角逗号与字段空格" {
+  let u = @usagecost.parse_usage_line("2026-12-01， alpha , gpt-4o-mini , 1000 , 500")
+  assert_eq(u.date, "2026-12-01")
+  assert_eq(u.project, "alpha")
+  assert_eq(u.model, "gpt-4o-mini")
+  assert_eq(u.input_tokens, 1000)
+  assert_eq(u.output_tokens, 500)
+}
+
+///|
+test "解析宽容：单价表也接受全角逗号" {
+  let p = @usagecost.parse_price_line("gpt-4o-mini，150，600")
+  assert_eq(p.model, "gpt-4o-mini")
+  assert_eq(p.input_micro_per_ktoken, 150)
+  assert_eq(p.output_micro_per_ktoken, 600)
+}
