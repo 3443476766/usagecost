@@ -309,7 +309,7 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 26 个测试全绿
+moon test                                                        # 28 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```
