@@ -3,12 +3,12 @@ test "单笔计价：整数微元，逐元精确" {
   let u : @usagecost.Usage = {
     date: "2026-12-01",
     project: "demo",
-    model: "gpt-4o-mini",
+    model: "model-a",
     input_tokens: 1000,
     output_tokens: 500,
   }
   let p : @usagecost.Price = {
-    model: "gpt-4o-mini",
+    model: "model-a",
     input_micro_per_ktoken: 150,
     output_micro_per_ktoken: 600,
   }
@@ -134,19 +134,19 @@ test "已用比例：保留一位小数并向下截断" {
 ///|
 test "解析宽容：全角逗号与字段空格" {
   let u = @usagecost.parse_usage_line(
-    "2026-12-01， alpha , gpt-4o-mini , 1000 , 500",
+    "2026-12-01， alpha , model-a , 1000 , 500",
   )
   assert_eq(u.date, "2026-12-01")
   assert_eq(u.project, "alpha")
-  assert_eq(u.model, "gpt-4o-mini")
+  assert_eq(u.model, "model-a")
   assert_eq(u.input_tokens, 1000)
   assert_eq(u.output_tokens, 500)
 }
 
 ///|
 test "解析宽容：单价表也接受全角逗号" {
-  let p = @usagecost.parse_price_line("gpt-4o-mini，150，600")
-  assert_eq(p.model, "gpt-4o-mini")
+  let p = @usagecost.parse_price_line("model-a，150，600")
+  assert_eq(p.model, "model-a")
   assert_eq(p.input_micro_per_ktoken, 150)
   assert_eq(p.output_micro_per_ktoken, 600)
 }
