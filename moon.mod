@@ -19,7 +19,7 @@ repository = "https://github.com/3443476766/usagecost"
 
 license = "Apache-2.0"
 
-keywords = ["llm", "token", "cost", "usage", "billing", "budget"]
+keywords = [ "llm", "token", "cost", "usage", "billing", "budget" ]
 
 preferred_target = "wasm"
 

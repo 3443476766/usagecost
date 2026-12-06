@@ -4,18 +4,20 @@ fn text_of(
   usage_arg : String,
   price_arg : String,
   budget_arg : String?,
-  warn_percent : Int,
+  warn_percent : Int32,
   with_csv : Bool,
 ) -> String {
-  report_or_error(usage_arg, price_arg, budget_arg, warn_percent, with_csv, false).text
+  report_or_error(
+    usage_arg, price_arg, budget_arg, warn_percent, with_csv, false,
+  ).text
 }
 
 ///|
 /// 报表内容逐字比对：给定输入，输出必须完全一致。
 test "报表：两项目两模型，逐字一致" {
   let got = text_of(
-    "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-chat,2000,1000",
-    "gpt-4o-mini,150,600;deepseek-chat,28,42",
+    "2026-12-01,alpha,gpt-4o-mini,1000,500;2026-12-01,beta,deepseek-flash,2000,1000",
+    "gpt-4o-mini,150,600;deepseek-flash,28,42",
     Some("1000"),
     0,
     false,
@@ -30,7 +32,7 @@ test "报表：两项目两模型，逐字一致" {
     "\n" +
     "按模型\n" +
     "  gpt-4o-mini  0.000450 元\n" +
-    "  deepseek-chat  0.000098 元\n" +
+    "  deepseek-flash  0.000098 元\n" +
     "\n" +
     "预算: 0.001000 元 -> 正常\n"
   assert_eq(got, want)
@@ -143,8 +145,7 @@ test "空单价表：报错" {
 test "字段不足：错误信息含原始行" {
   let got = text_of("2026-12-01,alpha", "gpt-4o-mini,150,600", None, 0, false)
   assert_eq(
-    got,
-    "错误: usage line needs 5 fields (date,project,model,input_tokens,output_tokens), got 2: 2026-12-01,alpha\n",
+    got, "错误: usage line needs 5 fields (date,project,model,input_tokens,output_tokens), got 2: 2026-12-01,alpha\n",
   )
 }
 
@@ -186,7 +187,9 @@ test "预警：已用 45% 未到 80% 判正常" {
     80,
     false,
   )
-  assert_eq(got, "usagecost 报表\n" +
+  assert_eq(
+    got,
+    "usagecost 报表\n" +
     "记录数: 1\n" +
     "总花费: 0.000450 元 (450 微元)\n" +
     "\n" +
@@ -196,7 +199,8 @@ test "预警：已用 45% 未到 80% 判正常" {
     "按模型\n" +
     "  gpt-4o-mini  0.000450 元\n" +
     "\n" +
-    "预算: 0.001000 元 -> 正常 (已用 45.0%，预警线 80%)\n")
+    "预算: 0.001000 元 -> 正常 (已用 45.0%，预警线 80%)\n",
+  )
 }
 
 ///|
@@ -209,7 +213,9 @@ test "宽容输入：全角逗号与空格仍能出报表" {
     0,
     false,
   )
-  assert_eq(got, "usagecost 报表\n" +
+  assert_eq(
+    got,
+    "usagecost 报表\n" +
     "记录数: 1\n" +
     "总花费: 0.000450 元 (450 微元)\n" +
     "\n" +
@@ -219,20 +225,23 @@ test "宽容输入：全角逗号与空格仍能出报表" {
     "按模型\n" +
     "  gpt-4o-mini  0.000450 元\n" +
     "\n" +
-    "预算: 0.001000 元 -> 正常\n")
+    "预算: 0.001000 元 -> 正常\n",
+  )
 }
 
 ///|
 /// 换行分隔的多条记录等价于分号分隔。
 test "宽容输入：换行分隔多条记录" {
   let got = text_of(
-    "2026-12-01,alpha,gpt-4o-mini,1000,500\n2026-12-01,beta,deepseek-chat,2000,1000",
-    "gpt-4o-mini,150,600;deepseek-chat,28,42",
+    "2026-12-01,alpha,gpt-4o-mini,1000,500\n2026-12-01,beta,deepseek-flash,2000,1000",
+    "gpt-4o-mini,150,600;deepseek-flash,28,42",
     None,
     0,
     false,
   )
-  assert_eq(got, "usagecost 报表\n" +
+  assert_eq(
+    got,
+    "usagecost 报表\n" +
     "记录数: 2\n" +
     "总花费: 0.000548 元 (548 微元)\n" +
     "\n" +
@@ -242,5 +251,6 @@ test "宽容输入：换行分隔多条记录" {
     "\n" +
     "按模型\n" +
     "  gpt-4o-mini  0.000450 元\n" +
-    "  deepseek-chat  0.000098 元\n")
+    "  deepseek-flash  0.000098 元\n",
+  )
 }
