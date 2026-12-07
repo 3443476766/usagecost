@@ -38,17 +38,24 @@ fn banner(
   color : Bool,
 ) -> String {
   let line = banner_rule
+  // 预算为 0 时百分比没有意义（0/0），直接说明，不打印「已用 0.0%」这种自相矛盾的话。
+  let used = if limit_micro == 0 {
+    "预算为 0"
+  } else {
+    // fmt_percent 自带百分号，这里不要再补一个
+    "已用 " + @lib.fmt_percent(spent_micro, limit_micro)
+  }
   let body = if warn {
-    "  [预警] 已用 " +
-    @lib.fmt_percent(spent_micro, limit_micro) +
+    "  [预警] " +
+    used +
     "，预警线 " +
     warn_percent.to_string() +
     "%，距预算还剩 " +
     @lib.fmt_micro(limit_micro - spent_micro) +
     " 元\n"
   } else {
-    "  [超支] 已用 " +
-    @lib.fmt_percent(spent_micro, limit_micro) +
+    "  [超支] " +
+    used +
     "，超出 " +
     @lib.fmt_micro(spent_micro - limit_micro) +
     " 元\n"
@@ -159,7 +166,9 @@ fn build_report(
       out = out + "预算: " + @lib.fmt_micro(v.limit_micro) + " 元 -> "
       out = out +
         (if v.over { "超支" } else if v.warn { "预警" } else { "正常" })
-      if warn_percent > 0 {
+      if v.limit_micro == 0 {
+        out = out + " (预算为 0，不计占比)"
+      } else if warn_percent > 0 {
         out = out +
           " (已用 " +
           @lib.fmt_percent(v.spent_micro, v.limit_micro) +

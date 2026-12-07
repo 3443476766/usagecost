@@ -362,3 +362,93 @@ test "预算不是整数：报错指向预算字段" {
   assert_true(got.contains("预算必须是整数微元"))
   assert_true(got.contains("10x"))
 }
+
+///|
+/// 花费正好等于预算：不能判超支，退出码必须是 0。
+test "边界：花费恰好等于预算判正常" {
+  let r = report_or_error(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("450"),
+    0,
+    false,
+    false,
+  )
+  assert_eq(r.code, 0)
+  assert_true(r.text.contains("预算: 0.000450 元 -> 正常"))
+}
+
+///|
+/// 零用量配预算：占比 0.0%，不应触发预警。
+test "边界：零用量配预算仍是正常" {
+  let r = report_or_error(
+    "2026-12-01,alpha,model-a,0,0",
+    "model-a,150,600",
+    Some("1000"),
+    80,
+    false,
+    false,
+  )
+  assert_eq(r.code, 0)
+  assert_true(
+    r.text.contains(
+      "预算: 0.001000 元 -> 正常 (已用 0.0%，预警线 80%)",
+    ),
+  )
+}
+
+///|
+/// 预算填 0 等于没有预算：占比无从计算，文案不能写成「已用 0.0%」。
+test "边界：预算为 0 时不打印占比" {
+  let r = report_or_error(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("0"),
+    80,
+    false,
+    false,
+  )
+  assert_eq(r.code, 2)
+  assert_true(
+    r.text.contains(
+      "预算: 0.000000 元 -> 超支 (预算为 0，不计占比)",
+    ),
+  )
+  assert_false(r.text.contains("已用 0.0%"))
+  assert_true(r.text.contains("[超支] 预算为 0，超出 0.000450 元"))
+}
+
+///|
+/// 预警线 100%：刚好用满预算才算预警，且不升级为超支。
+test "边界：预警线 100% 时用满预算判预警" {
+  let r = report_or_error(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("450"),
+    100,
+    false,
+    false,
+  )
+  assert_eq(r.code, 1)
+  assert_true(r.text.contains("-> 预警 (已用 100.0%，预警线 100%)"))
+  assert_true(r.text.contains("[预警] 已用 100.0%，预警线 100%"))
+}
+
+///|
+/// 预警线 100%：差 1 微元没到线，必须判正常。
+test "边界：预警线 100% 时差一元内仍判正常" {
+  let r = report_or_error(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("451"),
+    100,
+    false,
+    false,
+  )
+  assert_eq(r.code, 0)
+  assert_true(
+    r.text.contains(
+      "预算: 0.000451 元 -> 正常 (已用 99.7%，预警线 100%)",
+    ),
+  )
+}
