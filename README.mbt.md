@@ -171,4 +171,8 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 ## 许可
 
-Apache-2.0
+**Apache-2.0**，全文见 [LICENSE](LICENSE)，版权人「张廷康」，年份 2026。
+
+每个手写源码文件开头都带 `SPDX-License-Identifier: Apache-2.0` 标识，`moon.mod` 里也写了 `license = "Apache-2.0"`，机器可读。
+
+商用、修改、再分发均可，保留版权声明与许可证副本即可；软件按现状提供，不附带担保。
