@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 张廷康
+
 ///|
 /// 一条用量记录：某天、某个项目、某个模型的一次调用消耗了多少 token。
 /// 数据来源是本地日志，本项目不做任何采集。
