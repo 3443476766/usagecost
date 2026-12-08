@@ -1,4 +1,5 @@
 @echo off
+rem SPDX-License-Identifier: Apache-2.0
 rem ============================================================
 rem  usagecost - one-click demo for Windows
 rem

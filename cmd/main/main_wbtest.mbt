@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 张廷康
+
 ///|
 /// 测试用的薄封装：只取报表正文，颜色关闭，便于逐字比对。
 fn text_of(

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 张廷康
+
 ///|
 test "单笔计价：整数微元，逐元精确" {
   let u : @usagecost.Usage = {
