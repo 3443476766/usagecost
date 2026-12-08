@@ -344,4 +344,21 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 ## 许可
 
-Apache-2.0，见 [`LICENSE`](LICENSE)。
+本项目以 **Apache License 2.0** 授权，全文见 [`LICENSE`](LICENSE)，版权人「张廷康」，年份 2026。
+
+每个手写源码文件开头都带一行机器可读的 SPDX 标识，不必翻 `LICENSE` 也能判定授权：
+
+```moonbit
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 张廷康
+```
+
+覆盖范围：`usagecost.mbt`、`usagecost_test.mbt`、`cmd/main/*.mbt`、`run_demo.sh`、`run_demo.bat`、CI 配置。两个 `pkg.generated.mbti` 由 `moon info` 生成、文件头已写明勿手改，所以不重复署名。
+
+**可以做什么**：商用、修改、再分发、私有化部署，不必公开你的改动。
+
+**必须做什么**：保留版权声明与许可证副本；修改过的文件在文件里注明「已修改」。
+
+**担保**：软件按「现状」提供，不附带任何明示或默示担保，作者不对账单误差、预算误判等使用后果承担责任。
+
+**引用**：论文、汇报或二次开发中提及本项目时，写明仓库地址 `https://github.com/3443476766/usagecost` 与「Apache-2.0」即可。
