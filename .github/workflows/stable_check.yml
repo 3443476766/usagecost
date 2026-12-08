@@ -50,3 +50,14 @@ jobs:
 
       - name: moon test --release
         run: moon test --release
+
+      # 覆盖率只打印、不设门槛。`moon coverage analyze` 会列出未覆盖的行，
+      # 目前 main 与 CLI 的错误分支（exit 3）没有测试覆盖到，把它当红线会让
+      # 正常重构随机变红。这里只把汇总行留在日志里，方便看趋势。
+      # shell 必须显式写 bash：windows-latest 的默认 shell 是 pwsh，没有 grep。
+      - name: moon coverage (report only)
+        shell: bash
+        run: |
+          moon coverage analyze > coverage.log 2>&1 || true
+          grep -E "^(Total:|[0-9]+ uncovered line)" coverage.log || tail -20 coverage.log
+
