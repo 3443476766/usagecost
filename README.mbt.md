@@ -2,6 +2,8 @@
 
 大模型调用用量成本核算：接收 token 用量记录，按外置价格表算出每笔花费，按项目 / 模型归集，并给出预算超支判定。
 
+许可证：**Apache License 2.0**（仓库根目录 [`LICENSE`](LICENSE)，`moon.mod` 中 `license = "Apache-2.0"`）。
+
 全程离线，不发起网络请求、不调用任何模型 API、不需要 API Key。默认编译到 wasm 目标，因此不需要宿主机有 C 编译器；只有改走 native 后端时才要求 `cc` / `gcc` / `clang`。
 
 > 本文件是 MoonBit / mooncakes 约定格式的说明；面向普通用户的完整版（安装、排错、项目结构）见 [`README.md`](README.md)。
