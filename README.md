@@ -1,6 +1,11 @@
 # usagecost
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![check](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml/badge.svg)](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml)
+
 给大模型调用记账的小工具：把 token 用量记录按外置价格表算成钱，按项目 / 模型归集，并给出预算三态判定（正常 / 预警 / 超支）。
+
+**开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
