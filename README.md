@@ -328,7 +328,7 @@ usagecost/
 │       ├── moon.pkg          命令行包依赖
 │       ├── main.mbt          命令行入口：参数解析、报表拼装、退出码
 │       └── main_wbtest.mbt   命令行白盒测试（逐字比对报表）
-├── examples/README.md        四组可直接复制的场景（一键脚本里跑的是六组）
+├── examples/README.md        五组可直接复制的场景（一键脚本里跑的是六组）
 ├── run_demo.bat              Windows 一键演示（自动切 UTF-8）
 ├── run_demo.sh               Linux / macOS / Git Bash 一键演示
 ├── .github/workflows/        CI：wasm 与 js 双目标检查
