@@ -10,6 +10,25 @@
 
 ## 快速开始
 
+**先拿到代码。不用装 git**，用 ZIP 就行：
+
+```bash
+# 方式 A：ZIP 压缩包（无需 git）
+curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main
+unzip usagecost.zip
+cd usagecost-main          # ZIP 解压出来的目录名
+
+# 方式 B：已装 git 的话
+git clone https://github.com/3443476766/usagecost.git
+cd usagecost               # git clone 出来的目录名
+```
+
+也可以在浏览器打开 <https://github.com/3443476766/usagecost>，点 `Code` → `Download ZIP`。Windows PowerShell 用 `curl.exe` 下载、`Expand-Archive usagecost.zip -DestinationPath .` 解压。
+
+> ⚠️ 两种方式**目录名不一样**（`usagecost-main` 与 `usagecost`），`cd` 错了就会提示找不到 `moon.mod`。进去后 `ls` / `dir` 能看到 `moon.mod` 和 `cmd/` 才算对。
+
+然后在项目根目录：
+
 ```bash
 # 1. 跑测试（离线，无需任何配置，39 个测试）
 moon test
@@ -58,7 +77,7 @@ usagecost 报表
 ## 用法
 
 ```
-moon run cmd/main -- <用量记录> <单价表> [预算微元] [--csv]
+moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color] [--version]
 ```
 
 | 参数 | 说明 |

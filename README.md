@@ -13,9 +13,11 @@
 moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800" "doubao-seed-2.1-lite,800,2700"
 ```
 
+（还没把代码拿到本地？先看下面第一节「跑起来」，**不用装 git**，浏览器下载 ZIP 就行。）
+
 ---
 
-## 一、跑起来（三步）
+## 一、跑起来（四步）
 
 ### 第 1 步：确认 MoonBit 工具链可用
 
@@ -28,19 +30,67 @@ moon version
 - 安装地址：<https://www.moonbitlang.com/download/>
 - 装完**重新开一个终端**，再执行 `moon version`
 
-> 本项目在 `moon 0.1.20261126` + `moonc v1.0.0-rc1` 上验证通过，语言版本写在 `moon.mod` 里。
+> 本项目在 `moon 0.1.20261126` + `moonc v1.0.0-rc1` 上验证通过。语言版本与编译目标由 `moon.mod` 声明（`preferred_target = "wasm"`）；本库不引入任何第三方依赖，`moon` 不会下载任何包。
 
-### 第 2 步：进入项目根目录
+### 第 2 步：拿到代码
 
-```bash
-cd usagecost          # 换成你实际克隆下来的路径
+**不需要装 git**，用浏览器下载 ZIP 压缩包就行。二选一：
+
+**① 用浏览器下载（最省事，不用记命令）**
+
+打开仓库主页 <https://github.com/3443476766/usagecost>，点右上角绿色的 **`Code`** 按钮 → **`Download ZIP`**，保存成 `usagecost-main.zip`，解压即可。
+
+**② 用命令行下载 ZIP**
+
+直链是 `https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main`。
+
+Windows PowerShell（`curl.exe` 是系统自带的，不用装）：
+
+```powershell
+curl.exe -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main
+Expand-Archive usagecost.zip -DestinationPath .
 ```
 
-判断是否在正确位置的方法：这个目录下能同时看到 `moon.mod` 和 `cmd/` 文件夹。
+Linux / macOS / Git Bash：
+
+```bash
+curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main
+unzip usagecost.zip
+```
+
+**③ 已经装了 git 的话**
+
+```bash
+git clone https://github.com/3443476766/usagecost.git
+```
+
+> 国内网络拉不动 GitHub 时，可以套第三方加速前缀，ZIP 和 clone 都行：
+> - ZIP：`https://gh-proxy.com/https://github.com/3443476766/usagecost/archive/refs/heads/main.zip`
+> - clone：`https://gh-proxy.com/https://github.com/3443476766/usagecost.git`
+>
+> 这是**社区第三方服务，我们不作担保**，也不掌握它的可用性。介意的话就用 ①② 的原生地址直连。
+
+> ⚠️ **解压出来的目录名要看清楚**：ZIP 方式解压得到的是 `usagecost-main`，`git clone` 得到的是 `usagecost`。下一步 `cd` 的目录名不一样，这是设错路径最常见的原因。
+
+### 第 3 步：进入项目根目录
+
+```bash
+cd usagecost-main     # ZIP 方式解压出来的目录名
+# cd usagecost        # 如果是用 git clone 拿的，目录名是这个
+```
+
+进去后先自检一下，确认文件在不在：
+
+```bash
+ls          # Linux / macOS / Git Bash
+dir         # Windows cmd / PowerShell
+```
+
+能同时看到 `moon.mod`、`LICENSE`、`cmd/` 三样，就说明找对地方了。
 
 > ⚠️ 必须在这个根目录执行命令。进到 `cmd/main/` 里面再跑 `moon run cmd/main` 会报 `failed to resolve path`。
 
-### 第 3 步：跑一条命令
+### 第 4 步：跑一条命令
 
 三种方式任选其一。
 
@@ -67,7 +117,7 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 26, passed: 26, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 39, passed: 39, failed: 0.` 就说明代码和环境都正常。
 
 ---
 
@@ -268,6 +318,16 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 ## 五、常见问题
 
+**Q：我没有装 git，还能跑吗？**
+
+能，而且这是推荐路径——只要你不打算参与开发，**完全不需要 git**。
+
+1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
+2. 解压，得到 `usagecost-main` 文件夹；
+3. 在这个文件夹里执行 `moon test`，看到 `39 passed` 就成功了。
+
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 39/39 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+
 **Q：中文变乱码，或者多行报表挤成一行。**
 
 Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会把换行符都吃掉。三条路：
@@ -279,7 +339,7 @@ Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会�
 
 **Q：`moon run cmd/main -- ...` 报 `failed to resolve path`。**
 
-不在项目根目录。`cd` 到能看到 `moon.mod` 的那一层。
+不在项目根目录。`cd` 到能看到 `moon.mod` 的那一层。注意两种拿代码方式的目录名不同：ZIP 解压是 `usagecost-main`，`git clone` 是 `usagecost`，`cd` 错就进不去。用 `ls` / `dir` 看到 `moon.mod` 才算对。
 
 **Q：把 `--no-color` 写在 `--` 前面，报 `price line needs 3 fields ... got 5`。**
 
@@ -307,7 +367,7 @@ Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会�
 
 **Q：能不能直接读 `.csv` 文件？**
 
-当前版本不行，只从命令行参数读。原因是 MoonBit 的文件读写只在 native 后端可用，而 native 编译需要系统 C 编译器；为了让「克隆下来一条命令就能跑」在任何机器上都成立，刻意只依赖命令行参数。超大批量数据可以先用任意脚本抽成几行参数。
+当前版本不行，只从命令行参数读。原因是 MoonBit 的文件读写只在 native 后端可用，而 native 编译需要系统 C 编译器；为了让「下载或克隆下来一条命令就能跑」在任何机器上都成立，刻意只依赖命令行参数。超大批量数据可以先用任意脚本抽成几行参数。
 
 **Q：会联网吗？会调用模型 API 吗？需要配 Key 吗？**
 
@@ -374,6 +434,9 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 - 不自动更新价格表，需人工维护
 - 参数长度受命令行长度限制，超大批量建议后续版本支持按文件路径读取
 - 不做多用户 / 多租户隔离
+- **金额是 32 位有符号整数（Int32），上限 2,147,483,647 微元（约 2,147.48 元）。** 单条记录的 `token × 单价` 会先算乘法再除 1000，乘法中间结果超过这个上限就溢出翻负。以输出单价 2700 微元/千 token 为例，临界点是 **795,364 / 795,365** 输出 token：795,364 算出 2,147,482 微元（正常），795,365 直接算成 -2,147,481 微元。累计总数同样是 Int32，超过约 2147.48 元也会翻负。个人 / 小团队的月账单远达不到这个量级（1 亿 token 量级才几元钱），但如果你的 token 数确实到了十亿级，先按百万 token 折成「批」再分批算。
+- **逐条向下取整，小额记录会被算成 0。** 计算式是 `token × 单价 ÷ 1000` 的整数除法，1 token × 1 微元/千 token 得 0 微元，**没有「最少算 1 微元」的保底**。这是刻意的：宁可少算也不虚报，差额在总量上可忽略（每条最多差 1 微元）。
+- **不校验负数。** 输入 `-100` 个 token 会算出 `-15` 微元，工具不会报错也不会取绝对值。token 数来自你自己的日志，正常不会为负；如果你要接入不受信任的输入源，请先自己过滤。
 
 ---
 
