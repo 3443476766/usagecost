@@ -25,6 +25,14 @@ cd usagecost               # git clone 出来的目录名
 
 也可以在浏览器打开 <https://github.com/3443476766/usagecost>，点 `Code` → `Download ZIP`。Windows PowerShell 用 `curl.exe` 下载、`Expand-Archive usagecost.zip -DestinationPath .` 解压。
 
+**在别的 MoonBit 项目里当库引用**（不下载仓库，也不需要命令行入口）：
+
+```bash
+moon add 3443476766/usagecost
+```
+
+并在使用它的包里的 `moon.pkg` 写 `import { "3443476766/usagecost" }`；之后直接调用 `@usagecost.parse_usage_line` / `parse_price_line` / `cost_micro` / `group_sum` / `verdict_with_warn` / `fmt_micro` 等公开函数。模块页面：<https://mooncakes.io/docs/3443476766/usagecost>。
+
 > ⚠️ 两种方式**目录名不一样**（`usagecost-main` 与 `usagecost`），`cd` 错了就会提示找不到 `moon.mod`。进去后 `ls` / `dir` 能看到 `moon.mod` 和 `cmd/` 才算对。
 
 然后在项目根目录：

@@ -7,6 +7,8 @@
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
+**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`，当前版本 `0.1.0`）。
+
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
 ```
@@ -63,6 +65,14 @@ unzip usagecost.zip
 ```bash
 git clone https://github.com/3443476766/usagecost.git
 ```
+
+**④ 只在别的 MoonBit 项目里引用核心库（不跑命令行）**
+
+```bash
+moon add 3443476766/usagecost
+```
+
+不用下载整个仓库，直接把 `@usagecost` 的解析、计价、归集、预算判定作为依赖引入；最小示例见第七节末尾。
 
 > 国内网络拉不动 GitHub 时，可以套第三方加速前缀，ZIP 和 clone 都行：
 > - ZIP：`https://gh-proxy.com/https://github.com/3443476766/usagecost/archive/refs/heads/main.zip`
@@ -418,6 +428,39 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 - **42 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 17 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、CSV、参数解析与报错文案。
 - **核心库行覆盖 100%**：`moon coverage analyze` 报告的未覆盖行只出现在 `cmd/main/main.mbt` 的 19 行入口与纯打印函数（`main`、`run`、`print_usage`、带颜色的横幅拼接）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
 - **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macos / windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。
+
+### 作为依赖库使用（最小示例）
+
+也可以不跑命令行，把核心库当普通 MoonBit 依赖用。新建任意 MoonBit 项目，然后：
+
+```bash
+moon add 3443476766/usagecost
+```
+
+在要使用它的包里的 `moon.pkg` 声明导入：
+
+```moonbit
+import {
+  "3443476766/usagecost",
+}
+```
+
+然后在你自己包的 `.mbt` 源码里写（内联 `test` 块或普通函数都行）：
+
+```moonbit
+test "最小样例：两行文本算出一笔花费并做预算判定" {
+  let u = @usagecost.parse_usage_line(
+    "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800",
+  )
+  let p = @usagecost.parse_price_line("doubao-seed-2.1-lite,800,2700")
+  // 1200*800/1000 + 800*2700/1000 = 960 + 2160 = 3120 微元
+  assert_eq(@usagecost.cost_micro(u, p), 3120)
+  assert_false(@usagecost.verdict(3120, 10000).over)
+  assert_true(@usagecost.verdict(3120, 3000).over)
+}
+```
+
+运行 `moon test` 即可看到通过（`moon check --deny-warn` 也能过）。提示：如果只在 `*_test.mbt` 里调用、主包源码完全没用到，`--deny-warn` 会把这条 import 报成 `unused_package`；把调用放进普通 `.mbt` 即可（上面这段我们已在独立项目里从 mooncakes.io 拉取后实跑验证）。
 
 ---
 
