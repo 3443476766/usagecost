@@ -30,7 +30,7 @@ cd usagecost               # git clone 出来的目录名
 然后在项目根目录：
 
 ```bash
-# 1. 跑测试（离线，无需任何配置，39 个测试）
+# 1. 跑测试（离线，无需任何配置，42 个测试）
 moon test
 
 # 2. 跑一份报表（豆包 lite 单价：0.80 / 2.70 元每百万 token）
@@ -175,7 +175,7 @@ moon run cmd/main -- "2026-12-05， 合同模板 , doubao-seed-2.1-lite , 1200 ,
 三条命令，全程不需要联网、不需要钥匙、不需要额外安装：
 
 ```bash
-moon test                                                        # 39 个测试全绿
+moon test                                                        # 42 个测试全绿
 moon run cmd/main                                               # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```

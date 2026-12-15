@@ -22,15 +22,15 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800" "do
 ### 第 1 步：确认 MoonBit 工具链可用
 
 ```bash
-moon version
+moon version --all    # 同时打印 moon / moonc / moonrun 版本
 ```
 
-能打印出版本号就跳过本节。如果提示 `moon: command not found` / `'moon' 不是内部或外部命令`，说明 MoonBit 没装或没进 PATH：
+`moonc` 版本要求 **v1.0.0-rc1 或更高**（验收门槛）。能打印出版本号就跳过本节。如果提示 `moon: command not found` / `'moon' 不是内部或外部命令`，说明 MoonBit 没装或没进 PATH：
 
 - 安装地址：<https://www.moonbitlang.com/download/>
-- 装完**重新开一个终端**，再执行 `moon version`
+- 装完**重新开一个终端**，再执行 `moon version --all`
 
-> 本项目在 `moon 0.1.20261126` + `moonc v1.0.0-rc1` 上验证通过。语言版本与编译目标由 `moon.mod` 声明（`preferred_target = "wasm"`）；本库不引入任何第三方依赖，`moon` 不会下载任何包。
+> 本项目在 `moon 0.1.20261126` + `moonc v1.0.0-rc1+3c0520448` 上验证通过，已高于 `v1.0.0-rc1`。语言版本与编译目标由 `moon.mod` 声明（`preferred_target = "wasm"`）；本库不引入任何第三方依赖，`moon` 不会下载任何包。
 
 ### 第 2 步：拿到代码
 
@@ -117,7 +117,7 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 39, passed: 39, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 42, passed: 42, failed: 0.` 就说明代码和环境都正常。
 
 ---
 
@@ -324,9 +324,9 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
 2. 解压，得到 `usagecost-main` 文件夹；
-3. 在这个文件夹里执行 `moon test`，看到 `39 passed` 就成功了。
+3. 在这个文件夹里执行 `moon test`，看到 `42 passed` 就成功了。
 
-命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 39/39 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 42/42 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
 
 **Q：中文变乱码，或者多行报表挤成一行。**
 
@@ -391,7 +391,7 @@ usagecost/
 ├── examples/README.md        五组可直接复制的场景（一键脚本里跑的是六组）
 ├── run_demo.bat              Windows 一键演示（自动切 UTF-8）
 ├── run_demo.sh               Linux / macOS / Git Bash 一键演示
-├── .github/workflows/        CI：wasm 与 js 双目标检查
+├── .github/workflows/        CI：三平台跑检查、构建、测试与覆盖率
 ├── .githooks/pre-commit      本地提交前检查
 ├── .gitattributes            行尾规则（文本 LF，批处理 CRLF）
 └── LICENSE                   Apache-2.0
@@ -406,12 +406,18 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 39 个测试全绿
+moon test                                                        # 42 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```
 
 相同输入多次运行，输出**逐字一致**——报表文本本身就是断言对象，写在 `cmd/main/main_wbtest.mbt` 里。
+
+**测试与 CI 覆盖了什么**
+
+- **42 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 17 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、CSV、参数解析与报错文案。
+- **核心库行覆盖 100%**：`moon coverage analyze` 报告的未覆盖行只出现在 `cmd/main/main.mbt` 的 19 行入口与纯打印函数（`main`、`run`、`print_usage`、带颜色的横幅拼接）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
+- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macos / windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。
 
 ---
 

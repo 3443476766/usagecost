@@ -153,3 +153,30 @@ test "解析宽容：单价表也接受全角逗号" {
   assert_eq(p.input_micro_per_ktoken, 150)
   assert_eq(p.output_micro_per_ktoken, 600)
 }
+
+///|
+test "解析单价行：字段个数不对要报错并带上原始行" {
+  let msg = try {
+    let _ = @usagecost.parse_price_line("model-a,150")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(msg.contains("price line needs 3 fields"))
+  assert_true(msg.contains("model-a,150"))
+}
+
+///|
+test "求和：空列表为 0，普通列表逐项相加" {
+  let empty : Array[Int32] = []
+  assert_eq(@usagecost.total_micro(empty), 0)
+  assert_eq(@usagecost.total_micro([100, 250, 3]), 353)
+}
+
+///|
+test "金额格式化：小数部分为五位数时前面补一个零" {
+  assert_eq(@usagecost.fmt_micro(10000), "0.010000")
+  assert_eq(@usagecost.fmt_micro(12345), "0.012345")
+  assert_eq(@usagecost.fmt_micro(99999), "0.099999")
+}

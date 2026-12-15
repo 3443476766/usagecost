@@ -31,6 +31,14 @@ jobs:
       - name: moon check
         run: moon check --deny-warn
 
+      # 验收要求 CI 同时覆盖检查、构建、测试。check 只做类型检查不产出产物，
+      # 这里显式把 wasm 与 js 两个目标都真正构建一次（含 cmd/main 可执行包）。
+      - name: moon build (wasm)
+        run: moon build --target wasm
+
+      - name: moon build (js)
+        run: moon build --target js
+
       # 代码必须已经过 moon fmt，否则这里会红；开发时先本地 fmt 再提交。
       - name: format diff
         run: |
