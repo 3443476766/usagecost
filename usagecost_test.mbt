@@ -135,6 +135,34 @@ test "已用比例：保留一位小数并向下截断" {
 }
 
 ///|
+test "已用比例：比例极大时也不溢出（全程 Int64）" {
+  // 2,268,000 微元 / 1 微元 = 2268000 倍；乘 1000 后的千分比 2,268,000,000 已超 Int32 上限
+  assert_eq(@usagecost.fmt_percent(2268000, 1), "226800000.0%")
+  // Int32 上限金额配 1 微元预算：千分比 2,147,483,647,000，在 Int64 内仍精确
+  assert_eq(@usagecost.fmt_percent(2147483647, 1), "214748364700.0%")
+  // 负数（只可能来自溢出或负输入）整体带负号，不会出现「0.-5%」这种错位
+  assert_eq(@usagecost.fmt_percent(-15, 1000), "-1.5%")
+}
+
+///|
+test "逐条取整：输入与输出各自整除一次，小额记录会记为 0" {
+  let u : @usagecost.Usage = {
+    date: "2026-12-01",
+    project: "demo",
+    model: "m",
+    input_tokens: 1,
+    output_tokens: 1,
+  }
+  let p : @usagecost.Price = {
+    model: "m",
+    input_micro_per_ktoken: 999,
+    output_micro_per_ktoken: 999,
+  }
+  // 精确值 0.999 + 0.999 = 1.998 微元；两次整除各自向下取整后记为 0 微元（最多差近 2 微元）
+  assert_eq(@usagecost.cost_micro(u, p), 0)
+}
+
+///|
 test "解析宽容：全角逗号与字段空格" {
   let u = @usagecost.parse_usage_line(
     "2026-12-01， alpha , model-a , 1000 , 500",

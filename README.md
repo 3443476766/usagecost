@@ -7,7 +7,7 @@
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
-**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`，当前版本 `0.1.0`）。
+**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`，当前版本 `0.1.1`；`0.1.1` 修复了「已用比例」在极端预算下的溢出，`moon add` 默认取最新版）。
 
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
@@ -108,7 +108,7 @@ dir         # Windows cmd / PowerShell
 
 | 系统 | 怎么做 |
 |---|---|
-| Windows | 双击 `run_demo.bat`，或在终端里执行 `run_demo.bat` |
+| Windows | 双击 `run_demo.bat`；或在 cmd 里执行 `run_demo.bat`，PowerShell 里执行 `.\run_demo.bat`（PowerShell 必须带 `.\` 前缀） |
 | Linux / macOS / Git Bash | `./run_demo.sh` |
 
 脚本会自动切到 UTF-8 代码页（`chcp 65001`），然后把 6 个场景 + 一轮测试全部跑完，不需要记长命令。
@@ -127,7 +127,7 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 42, passed: 42, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 44, passed: 44, failed: 0.` 就说明代码和环境都正常。
 
 ---
 
@@ -186,7 +186,7 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 | `--no-color` | 否 | 关掉横幅颜色，**重定向到文件时建议加** |
 | `--version` | 否 | 打印版本号与仓库地址后退出，不看报表 |
 
-> 三个选项都必须写在 `--` 之后。写在前面会被 `moon run` 当成自己的参数截走，位置整体错位（常见报错是 `price line needs 3 fields ... got 5`）。
+> 三个选项都必须写在 `--` 之后。写在前面时，选项会连同后面那个 `--` 一起原样传给程序，程序把字面量 `--` 当成选项名，报 `错误: 未知选项: --`（退出码 3）。`moon run cmd/main --warn 80 -- ...` 和 `moon run cmd/main --csv -- ...` 实测都是这个报错。
 
 两个数值列的单位都是「**微元 / 千 token**」，数值等于「**元 / 百万 token × 1000**」。示例里的 `800 / 2700` 就是豆包 `doubao-seed-2.1-lite` 的官方价 0.80 元 / 2.70 元（每百万 token），人民币计价。
 
@@ -334,9 +334,9 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
 2. 解压，得到 `usagecost-main` 文件夹；
-3. 在这个文件夹里执行 `moon test`，看到 `42 passed` 就成功了。
+3. 在这个文件夹里执行 `moon test`，看到 `44 passed` 就成功了。
 
-命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 42/42 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 44/44 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
 
 **Q：中文变乱码，或者多行报表挤成一行。**
 
@@ -351,9 +351,9 @@ Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会�
 
 不在项目根目录。`cd` 到能看到 `moon.mod` 的那一层。注意两种拿代码方式的目录名不同：ZIP 解压是 `usagecost-main`，`git clone` 是 `usagecost`，`cd` 错就进不去。用 `ls` / `dir` 看到 `moon.mod` 才算对。
 
-**Q：把 `--no-color` 写在 `--` 前面，报 `price line needs 3 fields ... got 5`。**
+**Q：把 `--warn 80` / `--csv` / `--no-color` 写在 `--` 前面，报 `错误: 未知选项: --`。**
 
-`moon run` 会先把 `--` 之前的参数当成自己的选项处理，位置整体错位：`cmd/main` 被挤成第一条用量记录，真正的用量记录被当成单价表。把 `--warn` / `--csv` / `--no-color` 全部写到 `--` 后面即可，程序内部也会按这个顺序解析。
+`moon run` 会把 `--` 之前的选项和后面那个 `--` 一起原样传给程序，程序按自己的参数规则把字面量 `--` 当成选项名，于是报 `未知选项: --` 并以退出码 3 结束。把 `--warn` / `--csv` / `--no-color` 全部写到 `--` 后面即可（`moon run cmd/main -- <用量记录> <单价表> [预算] --warn 80`）。
 
 **Q：报错说 `usage line needs 5 fields ... got N`。**
 
@@ -416,7 +416,7 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 42 个测试全绿
+moon test                                                        # 44 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```
@@ -425,7 +425,7 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 **测试与 CI 覆盖了什么**
 
-- **42 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 17 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、CSV、参数解析与报错文案。
+- **44 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 19 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV、参数解析与报错文案。
 - **核心库行覆盖 100%**：`moon coverage analyze` 报告的未覆盖行只出现在 `cmd/main/main.mbt` 的 19 行入口与纯打印函数（`main`、`run`、`print_usage`、带颜色的横幅拼接）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
 - **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macos / windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。
 
@@ -483,8 +483,8 @@ test "最小样例：两行文本算出一笔花费并做预算判定" {
 - 不自动更新价格表，需人工维护
 - 参数长度受命令行长度限制，超大批量建议后续版本支持按文件路径读取
 - 不做多用户 / 多租户隔离
-- **金额是 32 位有符号整数（Int32），上限 2,147,483,647 微元（约 2,147.48 元）。** 单条记录的 `token × 单价` 会先算乘法再除 1000，乘法中间结果超过这个上限就溢出翻负。以输出单价 2700 微元/千 token 为例，临界点是 **795,364 / 795,365** 输出 token：795,364 算出 2,147,482 微元（正常），795,365 直接算成 -2,147,481 微元。累计总数同样是 Int32，超过约 2147.48 元也会翻负。个人 / 小团队的月账单远达不到这个量级（1 亿 token 量级才几元钱），但如果你的 token 数确实到了十亿级，先按百万 token 折成「批」再分批算。
-- **逐条向下取整，小额记录会被算成 0。** 计算式是 `token × 单价 ÷ 1000` 的整数除法，1 token × 1 微元/千 token 得 0 微元，**没有「最少算 1 微元」的保底**。这是刻意的：宁可少算也不虚报，差额在总量上可忽略（每条最多差 1 微元）。
+- **金额是 32 位有符号整数（Int32），上限 2,147,483,647 微元（约 2,147.48 元）。** 单条记录的 `token × 单价` 会先算乘法再除 1000，乘法中间结果超过这个上限就溢出翻负。以输出单价 2700 微元/千 token 为例，临界点是 **795,364 / 795,365** 输出 token：795,364 算出 2,147,482 微元（正常），795,365 直接算成 -2,147,481 微元。累计总数同样是 Int32，超过约 2147.48 元也会翻负。个人 / 小团队的月账单远达不到这个量级（1 亿 token 量级才几元钱），但如果你的 token 数确实到了十亿级，先按百万 token 折成「批」再分批算。另外，**已用比例的显示算式（`fmt_percent`）全程用 Int64 计算**，即便总额接近上限、预算只有 1 微元，百分比本身也不会溢出（2,268,000 微元 / 1 微元显示 `226800000.0%`）；`0.1.0` 曾因中途转回 Int32 打出 `已用 -202696729.-6%`，已在 `0.1.1` 修复并补了回归测试。
+- **逐条向下取整，小额记录会被算成 0。** 计算式是 `token × 单价 ÷ 1000` 的整数除法，输入与输出**各自整除一次、各自向下取整**，所以每条记录最多比精确值少近 2 微元（不是 1 微元）。**没有「最少算 1 微元」的保底**：例如输入、输出各 1 token，单价 999 微元/千 token，精确值 0.999 + 0.999 = 1.998 微元，工具记为 0 微元。这是刻意的：宁可少算也不虚报，总量上误差可忽略。
 - **不校验负数。** 输入 `-100` 个 token 会算出 `-15` 微元，工具不会报错也不会取绝对值。token 数来自你自己的日志，正常不会为负；如果你要接入不受信任的输入源，请先自己过滤。
 
 ---

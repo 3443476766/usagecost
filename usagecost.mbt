@@ -179,13 +179,25 @@ pub fn verdict_with_warn(
 
 ///|
 /// 已用比例，保留一位小数，向下截断（不四舍五入，避免把没花到的钱说成花到了）。
+/// 整个算式留在 Int64：金额接近 Int32 上限而预算很小时，千分比会超过
+/// Int32 上限（例如 2,268,000 微元 / 1 微元 = 2,268,000,000 千分比），
+/// 若中途转回 Int32 会翻负，打印出「已用 -202696729.-6%」这样的乱码。
 pub fn fmt_percent(spent : Int32, limit : Int32) -> String {
   if limit <= 0 {
     "0.0%"
   } else {
     let permille = spent.to_int64() * 1000L / limit.to_int64()
-    let p = permille.to_int()
-    (p / 10).to_string() + "." + (p % 10).to_string() + "%"
+    let neg = permille < 0
+    let abs_permille = if neg { -permille } else { permille }
+    let body = (abs_permille / 10L).to_string() +
+      "." +
+      (abs_permille % 10L).to_string() +
+      "%"
+    if neg {
+      "-" + body
+    } else {
+      body
+    }
   }
 }
 

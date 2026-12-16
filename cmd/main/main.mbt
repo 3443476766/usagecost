@@ -99,7 +99,7 @@ fn print_usage() -> Unit {
     "输入宽容度: 全角逗号/分号、字段两侧空格、换行分隔、末尾多余分隔符均可接受",
   )
   println(
-    "注意    : --warn / --csv / --no-color 必须写在 -- 之后，写前面会被 moon 截走导致参数错位",
+    "注意    : --warn / --csv / --no-color 必须写在 -- 之后；写在前面程序会收到字面量 --，报「未知选项: --」",
   )
   println("")
   println("退出码: 0 正常 / 1 预警 / 2 超支 / 3 输入有误")
@@ -213,7 +213,7 @@ fn report_or_error(
 
 ///|
 /// 版本号与仓库地址。`moon.mod` 里也有一份版本号，改版本时两处一起改。
-let version : String = "0.1.0"
+let version : String = "0.1.1"
 
 ///|
 let repo_url : String = "https://github.com/3443476766/usagecost"
