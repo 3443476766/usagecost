@@ -426,7 +426,7 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 **测试与 CI 覆盖了什么**
 
 - **44 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 19 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV、参数解析与报错文案。
-- **核心库行覆盖 100%**：`moon coverage analyze` 报告的未覆盖行只出现在 `cmd/main/main.mbt` 的 19 行入口与纯打印函数（`main`、`run`、`print_usage`、带颜色的横幅拼接）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
+- **核心库行覆盖 100%**：`moon coverage analyze` 报告的 19 行未覆盖全部位于 `cmd/main/main.mbt`——`main` / `run` 入口（9 行）、`print_usage` 打印语句（7 行）、带颜色横幅的转义码分支（1 行），以及两条防御性兜底分支（`report_or_error` 的未知异常回落、`parse_args` 的越界夹取，各 1 行）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
 - **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macos / windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。
 
 ### 作为依赖库使用（最小示例）
@@ -500,7 +500,7 @@ test "最小样例：两行文本算出一笔花费并做预算判定" {
 // Copyright 2026 张廷康
 ```
 
-覆盖范围：`usagecost.mbt`、`usagecost_test.mbt`、`cmd/main/*.mbt`、`run_demo.sh`、`run_demo.bat`、CI 配置。两个 `pkg.generated.mbti` 由 `moon info` 生成、文件头已写明勿手改，所以不重复署名。
+覆盖范围：`usagecost.mbt`、`usagecost_test.mbt`、`cmd/main/*.mbt`、`run_demo.sh`、`run_demo.bat`、`.githooks/pre-commit`、CI 配置。两个 `pkg.generated.mbti` 由 `moon info` 生成、文件头已写明勿手改，所以不重复署名。
 
 **可以做什么**：商用、修改、再分发、私有化部署，不必公开你的改动。
 
