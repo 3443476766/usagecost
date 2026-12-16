@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 张廷康
+// Copyright 2026 3443476766
 
 ///|
 test "单笔计价：整数微元，逐元精确" {
@@ -38,7 +38,7 @@ test "零用量不产生花费" {
 
 ///|
 test "按项目归集：同名相加，异名分开" {
-  let pairs : Array[(String, Int32)] = [("a", 100), ("b", 50), ("a", 25)]
+  let pairs : Array[(String, Int64)] = [("a", 100), ("b", 50), ("a", 25)]
   let got = @usagecost.group_sum(pairs)
   assert_eq(got.length(), 2)
   assert_eq(got[0].0, "a")
@@ -197,7 +197,7 @@ test "解析单价行：字段个数不对要报错并带上原始行" {
 
 ///|
 test "求和：空列表为 0，普通列表逐项相加" {
-  let empty : Array[Int32] = []
+  let empty : Array[Int64] = []
   assert_eq(@usagecost.total_micro(empty), 0)
   assert_eq(@usagecost.total_micro([100, 250, 3]), 353)
 }
@@ -207,4 +207,91 @@ test "金额格式化：小数部分为五位数时前面补一个零" {
   assert_eq(@usagecost.fmt_micro(10000), "0.010000")
   assert_eq(@usagecost.fmt_micro(12345), "0.012345")
   assert_eq(@usagecost.fmt_micro(99999), "0.099999")
+}
+
+///|
+test "计价：795,365 输出 token 不再溢出（Int64 全程）" {
+  let u : @usagecost.Usage = {
+    date: "2026-12-05",
+    project: "demo",
+    model: "m",
+    input_tokens: 0,
+    output_tokens: 795365,
+  }
+  let p : @usagecost.Price = {
+    model: "m",
+    input_micro_per_ktoken: 800,
+    output_micro_per_ktoken: 2700,
+  }
+  // 795365 * 2700 = 2,147,485,500，中间结果已超 Int32 上限，但 Int64 内正常
+  assert_eq(@usagecost.cost_micro(u, p), 2147485)
+}
+
+///|
+test "解析：负数 token 明确报错" {
+  let msg = try {
+    let _ = @usagecost.parse_usage_line("2026-12-01,demo,m,-100,0")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(msg.contains("不能为负数"))
+  assert_true(msg.contains("-100"))
+}
+
+///|
+test "解析：负数单价明确报错" {
+  let msg = try {
+    let _ = @usagecost.parse_price_line("m,-1,600")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(msg.contains("不能为负数"))
+}
+
+///|
+test "解析：非整数与超上限的 token 都报错" {
+  let bad = try {
+    let _ = @usagecost.parse_usage_line("2026-12-01,demo,m,abc,0")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(bad.contains("必须是整数"))
+  assert_true(bad.contains("abc"))
+  let too_big = try {
+    let _ = @usagecost.parse_usage_line("2026-12-01,demo,m,1000000001,0")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(too_big.contains("超出支持范围"))
+}
+
+///|
+test "CSV：公式开头的项目名补单引号防注入" {
+  let csv = @usagecost.render_csv([("=1+1", 5400), ("@cmd", 1)])
+  assert_true(csv.contains("\n'=1+1,5400,0.005400\n"))
+  assert_true(csv.contains("\n'@cmd,1,0.000001\n"))
+}
+
+///|
+test "CSV：逗号与双引号按 RFC 4180 转义" {
+  let csv = @usagecost.render_csv([("a,b", 1), ("a\"b", 2)])
+  assert_true(csv.contains("\"a,b\",1,0.000001\n"))
+  assert_true(csv.contains("\"a\"\"b\",2,0.000002\n"))
+}
+
+///|
+test "预算判定：金额超过 Int32 上限仍正确" {
+  let v = @usagecost.verdict_with_warn(3300000000, 4000000000, 80)
+  assert_eq(v.warn_micro, 3200000000)
+  assert_false(v.over)
+  assert_true(v.warn)
+  assert_eq(@usagecost.fmt_micro(2147483648), "2147.483648")
 }

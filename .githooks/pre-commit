@@ -1,5 +1,5 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 张廷康
+# Copyright 2026 3443476766
 
 moon check --deny-warn

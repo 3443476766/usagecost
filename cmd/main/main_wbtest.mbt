@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 张廷康
+// Copyright 2026 3443476766
 
 ///|
 /// 测试用的薄封装：只取报表正文，颜色关闭，便于逐字比对。
@@ -454,4 +454,92 @@ test "边界：预警线 100% 时差一元内仍判正常" {
       "预算: 0.000451 元 -> 正常 (已用 99.7%，预警线 100%)",
     ),
   )
+}
+
+///|
+/// 多余的位置参数不能静默丢弃，必须明确报错。
+test "参数解析：多余位置参数报错" {
+  let caught = try {
+    let _ = parse_args([
+      "usagecost", "2026-12-01,a,m,1,2", "m,1,2", "100", "extra",
+    ])
+    false
+  } catch {
+    Failure(msg) =>
+      msg.contains("位置参数过多") &&
+      msg.contains("extra") &&
+      msg.contains("3")
+    _ => false
+  }
+  assert_true(caught)
+}
+
+///|
+/// 预算为负数时给出明确报错并以输入错误退出。
+test "预算为负数：明确报错" {
+  let r = report_or_error(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("-5"),
+    0,
+    false,
+    false,
+  )
+  assert_eq(r.code, 3)
+  assert_eq(r.text, "错误: 预算不能为负数: -5\n")
+}
+
+///|
+/// project 以 = 开头时，CSV 列补单引号，避免被表格软件当公式执行。
+test "CSV 注入：项目名 =1+1 被转义" {
+  let got = text_of(
+    "2026-12-05,=1+1,model-a,1000,500",
+    "model-a,150,600",
+    None,
+    0,
+    true,
+  )
+  assert_true(got.contains("\n'=1+1,450,0.000450\n"))
+  assert_false(got.contains("\n=1+1,450,0.000450\n"))
+}
+
+///|
+/// 795,365 输出 token @2700 应算出正数，而不是溢出翻负。
+test "计价：大额 token 不溢出" {
+  let got = text_of(
+    "2026-12-05,alpha,model-a,0,795365",
+    "model-a,800,2700",
+    None,
+    0,
+    false,
+  )
+  assert_true(got.contains("总花费: 2.147485 元 (2147485 微元)"))
+}
+
+///|
+/// 负数 token 属于输入错误，退出码 3，不能算出负数金额。
+test "负数 token：输入错误退出码 3" {
+  let r = report_or_error(
+    "2026-12-05,alpha,model-a,-100,0",
+    "model-a,150,600",
+    None,
+    0,
+    false,
+    false,
+  )
+  assert_eq(r.code, 3)
+  assert_true(r.text.contains("输入 token 数 不能为负数"))
+}
+
+///|
+/// 多个多余位置参数都要出现在报错里，便于用户定位。
+test "参数解析：多个多余位置参数按空格拼接" {
+  let caught = try {
+    let _ = parse_args(["usagecost", "u", "p", "100", "x", "y"])
+    false
+  } catch {
+    Failure(msg) => msg.contains("x y")
+    _ => false
+  }
+  assert_true(caught)
 }

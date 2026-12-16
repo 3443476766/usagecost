@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 张廷康
+# Copyright 2026 3443476766
 # ============================================================
 #  usagecost - one-click demo for Linux / macOS / Git Bash
 #  示例用豆包 doubao-seed-2.1-lite，单价取官方价

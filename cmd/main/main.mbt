@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 张廷康
+// Copyright 2026 3443476766
 
 ///|
 /// 把 `a;b;c` 这样的记录串切成一条条记录，跳过空段。
@@ -34,15 +34,15 @@ let banner_rule : String = "====================================================
 ///|
 /// 预警 / 超支时打印的醒目横幅，用等号框住，不依赖边框对齐。
 fn banner(
-  limit_micro : Int32,
-  spent_micro : Int32,
+  limit_micro : Int64,
+  spent_micro : Int64,
   warn_percent : Int32,
   warn : Bool,
   color : Bool,
 ) -> String {
   let line = banner_rule
   // 预算为 0 时百分比没有意义（0/0），直接说明，不打印「已用 0.0%」这种自相矛盾的话。
-  let used = if limit_micro == 0 {
+  let used = if limit_micro == 0L {
     "预算为 0"
   } else {
     // fmt_percent 自带百分号，这里不要再补一个
@@ -132,9 +132,9 @@ fn build_report(
   for line in price_lines {
     prices.push(@lib.parse_price_line(line))
   }
-  let by_project : Array[(String, Int32)] = []
-  let by_model : Array[(String, Int32)] = []
-  let mut total = 0
+  let by_project : Array[(String, Int64)] = []
+  let by_model : Array[(String, Int64)] = []
+  let mut total : Int64 = 0
   for line in usage_lines {
     let u = @lib.parse_usage_line(line)
     let p = @lib.find_price(prices, u.model)
@@ -158,18 +158,21 @@ fn build_report(
   let mut code = 0
   match budget_arg {
     Some(text) => {
-      let limit : Int32 = @string.parse_int(text).to_int() catch {
+      let limit : Int64 = @string.parse_int64(text) catch {
         _ =>
           raise Failure(
             "预算必须是整数微元（1 元 = 1000000 微元）: " + text,
           )
+      }
+      if limit < 0L {
+        raise Failure("预算不能为负数: " + text)
       }
       let v = @lib.verdict_with_warn(total, limit, warn_percent)
       out = out + "\n"
       out = out + "预算: " + @lib.fmt_micro(v.limit_micro) + " 元 -> "
       out = out +
         (if v.over { "超支" } else if v.warn { "预警" } else { "正常" })
-      if v.limit_micro == 0 {
+      if v.limit_micro == 0L {
         out = out + " (预算为 0，不计占比)"
       } else if warn_percent > 0 {
         out = out +
@@ -213,7 +216,7 @@ fn report_or_error(
 
 ///|
 /// 版本号与仓库地址。`moon.mod` 里也有一份版本号，改版本时两处一起改。
-let version : String = "0.1.1"
+let version : String = "0.1.2"
 
 ///|
 let repo_url : String = "https://github.com/3443476766/usagecost"
@@ -275,6 +278,19 @@ fn parse_args(args : Array[String]) -> Config raise {
       positional.push(a)
       i = i + 1
     }
+  }
+  if positional.length() > 3 {
+    let mut extra = ""
+    for j = 3; j < positional.length(); j = j + 1 {
+      if j > 3 {
+        extra = extra + " "
+      }
+      extra = extra + positional[j]
+    }
+    raise Failure(
+      "位置参数过多（最多 3 个：用量记录、单价表、预算微元），多余: " +
+      extra,
+    )
   }
   Config::{ positional, warn_percent, with_csv, color, show_version, }
 }

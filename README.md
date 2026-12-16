@@ -7,7 +7,7 @@
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
-**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`，当前版本 `0.1.1`；`0.1.1` 修复了「已用比例」在极端预算下的溢出，`moon add` 默认取最新版）。
+**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`，当前版本 `0.1.2`；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并拒绝负数输入与多余位置参数、给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出，`moon add` 默认取最新版）。
 
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
@@ -127,7 +127,7 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 44, passed: 44, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 57, passed: 57, failed: 0.` 就说明代码和环境都正常。
 
 ---
 
@@ -187,6 +187,8 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 | `--version` | 否 | 打印版本号与仓库地址后退出，不看报表 |
 
 > 三个选项都必须写在 `--` 之后。写在前面时，选项会连同后面那个 `--` 一起原样传给程序，程序把字面量 `--` 当成选项名，报 `错误: 未知选项: --`（退出码 3）。`moon run cmd/main --warn 80 -- ...` 和 `moon run cmd/main --csv -- ...` 实测都是这个报错。
+
+> 数值约束：token 数、单价、预算都必须是非负整数，token 上限 1,000,000,000、单价上限 1,000,000 微元/千 token；超出上限或填了多余的位置参数会直接报错（退出码 3），不会被静默丢弃或算成负数。金额与中间乘积全程用 Int64，不再有 2,147.48 元的溢出上限。
 
 两个数值列的单位都是「**微元 / 千 token**」，数值等于「**元 / 百万 token × 1000**」。示例里的 `800 / 2700` 就是豆包 `doubao-seed-2.1-lite` 的官方价 0.80 元 / 2.70 元（每百万 token），人民币计价。
 
@@ -265,6 +267,8 @@ key,amount_micro,amount_yuan
 
 复制这段存成 `.csv` 直接能被 Excel 打开。
 
+`key` 列会按 RFC 4180 转义：含逗号、双引号、换行时用双引号包住，内部双引号成对写；以 `=` `+` `-` `@` 开头的项目名会在前面补一个单引号（例如项目名 `=1+1` 写出为 `'=1+1`），避免 Excel 打开时把它当公式执行。数值两列由整数格式化得到，不含用户文本。
+
 ---
 
 ## 四、怎么把真实账单变成参数
@@ -334,9 +338,9 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
 2. 解压，得到 `usagecost-main` 文件夹；
-3. 在这个文件夹里执行 `moon test`，看到 `44 passed` 就成功了。
+3. 在这个文件夹里执行 `moon test`，看到 `57 passed` 就成功了。
 
-命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 44/44 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 57/57 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
 
 **Q：中文变乱码，或者多行报表挤成一行。**
 
@@ -416,7 +420,7 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 44 个测试全绿
+moon test                                                        # 57 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```
@@ -425,7 +429,7 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 **测试与 CI 覆盖了什么**
 
-- **44 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 19 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV、参数解析与报错文案。
+- **57 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 26 个、命令行白盒测试 31 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案。
 - **核心库行覆盖 100%**：`moon coverage analyze` 报告的 19 行未覆盖全部位于 `cmd/main/main.mbt`——`main` / `run` 入口（9 行）、`print_usage` 打印语句（7 行）、带颜色横幅的转义码分支（1 行），以及两条防御性兜底分支（`report_or_error` 的未知异常回落、`parse_args` 的越界夹取，各 1 行）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
 - **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macOS（`macos-15`）/ windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。macOS 固定 `macos-15` 而不是 `macos-latest`：后者在排队高峰常被 15 分钟自动取消（0 个 step），与代码无关；Intel 标签不可用，因为 MoonBit 官方的 `setup-moonbit` 只提供 macOS arm64 构建。
 
@@ -483,21 +487,21 @@ test "最小样例：两行文本算出一笔花费并做预算判定" {
 - 不自动更新价格表，需人工维护
 - 参数长度受命令行长度限制，超大批量建议后续版本支持按文件路径读取
 - 不做多用户 / 多租户隔离
-- **金额是 32 位有符号整数（Int32），上限 2,147,483,647 微元（约 2,147.48 元）。** 单条记录的 `token × 单价` 会先算乘法再除 1000，乘法中间结果超过这个上限就溢出翻负。以输出单价 2700 微元/千 token 为例，临界点是 **795,364 / 795,365** 输出 token：795,364 算出 2,147,482 微元（正常），795,365 直接算成 -2,147,481 微元。累计总数同样是 Int32，超过约 2147.48 元也会翻负。个人 / 小团队的月账单远达不到这个量级（1 亿 token 量级才几元钱），但如果你的 token 数确实到了十亿级，先按百万 token 折成「批」再分批算。另外，**已用比例的显示算式（`fmt_percent`）全程用 Int64 计算**，即便总额接近上限、预算只有 1 微元，百分比本身也不会溢出（2,268,000 微元 / 1 微元显示 `226800000.0%`）；`0.1.0` 曾因中途转回 Int32 打出 `已用 -202696729.-6%`，已在 `0.1.1` 修复并补了回归测试。
+- **数值有明确上限，超过就报错而不是溢出。** token 数、单价、预算都要求非负整数；单条 token 数上限 1,000,000,000、单价上限 1,000,000 微元/千 token（1000 元/千 token），超出直接报错（退出码 3）。金额与 `token × 单价` 的中间乘积全程 Int64，`0.1.2` 起 795,365 输出 token @2700 算出 `2.147485 元 (2147485 微元)`，不再像 `0.1.1` 那样因 Int32 溢出翻成负数；已用比例也在 Int64 内计算（2,268,000 微元 / 1 微元显示 `226800000.0%`）。
 - **逐条向下取整，小额记录会被算成 0。** 计算式是 `token × 单价 ÷ 1000` 的整数除法，输入与输出**各自整除一次、各自向下取整**，所以每条记录最多比精确值少近 2 微元（不是 1 微元）。**没有「最少算 1 微元」的保底**：例如输入、输出各 1 token，单价 999 微元/千 token，精确值 0.999 + 0.999 = 1.998 微元，工具记为 0 微元。这是刻意的：宁可少算也不虚报，总量上误差可忽略。
-- **不校验负数。** 输入 `-100` 个 token 会算出 `-15` 微元，工具不会报错也不会取绝对值。token 数来自你自己的日志，正常不会为负；如果你要接入不受信任的输入源，请先自己过滤。
+- **CSV 只做字段转义，不是完整表格生成器。** `--csv` 只按项目聚合出三列（`key,amount_micro,amount_yuan`），文本列按 RFC 4180 转义并防公式注入；不包含按模型与总计，需要时请换项目名再跑一次或自己透视。
 
 ---
 
 ## 许可
 
-本项目以 **Apache License 2.0** 授权，全文见 [`LICENSE`](LICENSE)，版权人「张廷康」，年份 2026。
+本项目以 **Apache License 2.0** 授权，全文见 [`LICENSE`](LICENSE)，版权人「3443476766」，年份 2026。
 
 每个手写源码文件开头都带一行机器可读的 SPDX 标识，不必翻 `LICENSE` 也能判定授权：
 
 ```moonbit
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 张廷康
+// Copyright 2026 3443476766
 ```
 
 覆盖范围：`usagecost.mbt`、`usagecost_test.mbt`、`cmd/main/*.mbt`、`run_demo.sh`、`run_demo.bat`、`.githooks/pre-commit`、CI 配置。两个 `pkg.generated.mbti` 由 `moon info` 生成、文件头已写明勿手改，所以不重复署名。
