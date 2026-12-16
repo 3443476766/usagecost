@@ -15,10 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS 用 Intel 标签而不是 macos-latest：后者是 arm64 机器，
-        # 2026 下半年容量紧张，任务常排队 15 分钟后被自动取消（0 个 step）。
-        # macos-15-intel 同样是 macOS 15，但基本不用排队。
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        # macOS 固定用 macos-15 而不是 macos-latest：后者当前指向 macOS 26 arm64，
+        # 2026 下半年 arm64 容量紧张，任务常排队 15 分钟后被自动取消（0 个 step）；
+        # macos-15（同为 arm64）实测能立刻拿到机器。Intel 标签不可用，因为
+        # MoonBit 官方的 setup-moonbit 只提供 macOS aarch64 构建。
+        os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     continue-on-error: false
     steps:

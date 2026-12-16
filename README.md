@@ -427,7 +427,7 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 - **44 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 19 个、命令行白盒测试 25 个，覆盖解析、宽容输入、整数计价、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV、参数解析与报错文案。
 - **核心库行覆盖 100%**：`moon coverage analyze` 报告的 19 行未覆盖全部位于 `cmd/main/main.mbt`——`main` / `run` 入口（9 行）、`print_usage` 打印语句（7 行）、带颜色横幅的转义码分支（1 行），以及两条防御性兜底分支（`report_or_error` 的未知异常回落、`parse_args` 的越界夹取，各 1 行）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
-- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macOS（`macos-15-intel`）/ windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。macOS 选 Intel 标签是因为 arm64 的 `macos-latest` 在排队高峰会被 15 分钟自动取消（0 个 step），与代码无关。
+- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macOS（`macos-15`）/ windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。macOS 固定 `macos-15` 而不是 `macos-latest`：后者在排队高峰常被 15 分钟自动取消（0 个 step），与代码无关；Intel 标签不可用，因为 MoonBit 官方的 `setup-moonbit` 只提供 macOS arm64 构建。
 
 ### 作为依赖库使用（最小示例）
 
