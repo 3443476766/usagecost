@@ -137,6 +137,16 @@ pub fn cost_micro(u : Usage, p : Price) -> Int64 {
 }
 
 ///|
+/// 调用前上限估算：输入、输出各自「向上取整」一次，结果不低于精确值。
+/// 用于 `--check`：把 output_tokens 位置填成本次调用的 max_tokens 上限，
+/// 已发生用量按 cost_micro 向下取整记账，二者合计不超过预算时，实际花费必然不超预算。
+pub fn cost_micro_upper(u : Usage, p : Price) -> Int64 {
+  let input_cost = (u.input_tokens * p.input_micro_per_ktoken + 999L) / 1000L
+  let output_cost = (u.output_tokens * p.output_micro_per_ktoken + 999L) / 1000L
+  input_cost + output_cost
+}
+
+///|
 /// 求和。
 pub fn total_micro(values : Array[Int64]) -> Int64 {
   let mut sum : Int64 = 0

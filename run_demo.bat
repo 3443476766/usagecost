@@ -70,6 +70,16 @@ moon run cmd/main -- "2026-12-05, contract , doubao-seed-2.1-lite , 1200 , 800 ;
 echo.
 
 echo ==========================================================
+echo  Scenario 7 - pre-call budget check (--check): allow, then block
+echo ==========================================================
+moon run cmd/main -- --check "2026-12-05,contract,doubao-seed-2.1-lite,1200,800;2026-12-06,contract,doubao-seed-2.1-lite,2000,800" "%PRICE%" 10000
+echo [exit code] %ERRORLEVEL%
+echo.
+moon run cmd/main -- --check "2026-12-05,contract,doubao-seed-2.1-lite,1200,800;2026-12-06,contract,doubao-seed-2.1-lite,2000,2000" "%PRICE%" 10000
+echo [exit code] %ERRORLEVEL%
+echo.
+
+echo ==========================================================
 echo  Test suite
 echo ==========================================================
 moon test

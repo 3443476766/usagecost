@@ -228,6 +228,44 @@ test "计价：795,365 输出 token 不再溢出（Int64 全程）" {
 }
 
 ///|
+/// 调用前上限估算必须向上取整：普通计价会舍掉的零头，在这里要进位成 1 微元。
+test "调用前上限估算：输入输出各自向上取整，不低于精确值" {
+  let u : @usagecost.Usage = {
+    date: "2026-12-05",
+    project: "demo",
+    model: "m",
+    input_tokens: 1,
+    output_tokens: 1,
+  }
+  let p : @usagecost.Price = {
+    model: "m",
+    input_micro_per_ktoken: 999,
+    output_micro_per_ktoken: 999,
+  }
+  // 普通计价各自向下取整得 0；上限估算各自进位得 1，合计 2 微元
+  assert_eq(@usagecost.cost_micro(u, p), 0)
+  assert_eq(@usagecost.cost_micro_upper(u, p), 2)
+}
+
+///|
+test "调用前上限估算：整除时不变，795,365 输出 token 进位且不溢出" {
+  let u : @usagecost.Usage = {
+    date: "2026-12-05",
+    project: "demo",
+    model: "m",
+    input_tokens: 1200,
+    output_tokens: 795365,
+  }
+  let p : @usagecost.Price = {
+    model: "m",
+    input_micro_per_ktoken: 800,
+    output_micro_per_ktoken: 2700,
+  }
+  // 输入 1200*800/1000 = 960（整除）；输出 2,147,485,500/1000 = 2,147,485.5 -> 进位 2,147,486
+  assert_eq(@usagecost.cost_micro_upper(u, p), 2148446)
+}
+
+///|
 test "解析：负数 token 明确报错" {
   let msg = try {
     let _ = @usagecost.parse_usage_line("2026-12-01,demo,m,-100,0")

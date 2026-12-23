@@ -78,7 +78,7 @@ fn print_usage() -> Unit {
   println("")
   println("用法:")
   println(
-    "  moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color]",
+    "  moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color] [--check]",
   )
   println("")
   println(
@@ -94,12 +94,25 @@ fn print_usage() -> Unit {
   println("--csv   : 可选，在报表末尾追加 CSV 便于二次处理")
   println("--no-color: 可选，关闭预警横幅的终端颜色")
   println("--version : 可选，打印版本号与仓库地址后退出")
+  println(
+    "--check   : 可选，调用前预算检查：把用量当上限估算，0 放行 / 2 拦停 / 3 输入有误",
+  )
+  println("")
+  println(
+    "调用前拦停: 已发生用量照常传；本次待发起的调用再追加一条，input_tokens 填 tokenizer 计数，",
+  )
+  println(
+    "            output_tokens 填 API 的 max_tokens（调用前唯一可确定的上限），预算填总预算，",
+  )
+  println(
+    "            加 --check。退出码 2 就表示最坏情况要超预算，脚本此时不要发起调用。",
+  )
   println("")
   println(
     "输入宽容度: 全角逗号/分号、字段两侧空格、换行分隔、末尾多余分隔符均可接受",
   )
   println(
-    "注意    : --warn / --csv / --no-color 必须写在 -- 之后；写在前面程序会收到字面量 --，报「未知选项: --」",
+    "注意    : --warn / --csv / --no-color / --check 必须写在 -- 之后；写在前面程序会收到字面量 --，报「未知选项: --」",
   )
   println("")
   println("退出码: 0 正常 / 1 预警 / 2 超支 / 3 输入有误")
@@ -215,8 +228,100 @@ fn report_or_error(
 }
 
 ///|
+/// 调用前预算检查：每条记录都按上限价估算（cost_micro_upper）。
+/// 已发生用量照常传真实 token；本次待发起的调用追加一条，input_tokens 填
+/// tokenizer 数出的输入 token，output_tokens 填 API 的 max_tokens 上限。
+/// 返回 0 放行 / 2 拦停 / 3 输入有误；预警只提示，不拦。
+fn build_check(
+  usage_arg : String,
+  price_arg : String,
+  budget_arg : String?,
+  warn_percent : Int32,
+) -> Report raise {
+  let budget_text = match budget_arg {
+    Some(text) => text
+    None =>
+      raise Failure(
+        "--check 必须提供预算微元（1 元 = 1000000 微元）",
+      )
+  }
+  let usage_lines = split_records(usage_arg)
+  let price_lines = split_records(price_arg)
+  if usage_lines.length() == 0 {
+    raise Failure("没有用量记录")
+  }
+  if price_lines.length() == 0 {
+    raise Failure("没有单价记录")
+  }
+  let limit : Int64 = @string.parse_int64(budget_text) catch {
+    _ =>
+      raise Failure(
+        "预算必须是整数微元（1 元 = 1000000 微元）: " +
+        budget_text,
+      )
+  }
+  if limit < 0L {
+    raise Failure("预算不能为负数: " + budget_text)
+  }
+  let prices : Array[@lib.Price] = []
+  for line in price_lines {
+    prices.push(@lib.parse_price_line(line))
+  }
+  let mut total : Int64 = 0
+  for line in usage_lines {
+    let u = @lib.parse_usage_line(line)
+    let p = @lib.find_price(prices, u.model)
+    total = total + @lib.cost_micro_upper(u, p)
+  }
+  let over = total > limit
+  let mut out = "usagecost 调用前预算检查\n"
+  out = out + "记录数: " + usage_lines.length().to_string() + "\n"
+  out = out +
+    "最坏花费: " +
+    @lib.fmt_micro(total) +
+    " 元 (" +
+    total.to_string() +
+    " 微元)\n"
+  out = out + "预算: " + @lib.fmt_micro(limit) + " 元\n"
+  if over {
+    out = out +
+      "结论: 拦停，最坏花费超出预算 " +
+      @lib.fmt_micro(total - limit) +
+      " 元，不要发起调用\n"
+  } else {
+    out = out +
+      "结论: 放行，距预算还剩 " +
+      @lib.fmt_micro(limit - total) +
+      " 元\n"
+  }
+  if !over && warn_percent > 0 && limit > 0L {
+    let v = @lib.verdict_with_warn(total, limit, warn_percent)
+    if v.warn {
+      out = out +
+        "提示: 最坏花费已达预警线 " +
+        warn_percent.to_string() +
+        "%（仍放行）\n"
+    }
+  }
+  Report::{ text: out, code: if over { 2 } else { 0 }, }
+}
+
+///|
+fn check_or_error(
+  usage_arg : String,
+  price_arg : String,
+  budget_arg : String?,
+  warn_percent : Int32,
+) -> Report {
+  build_check(usage_arg, price_arg, budget_arg, warn_percent) catch {
+    Failure(msg) => Report::{ text: "错误: " + msg + "\n", code: 3, }
+    _ => Report::{ text: "错误: 无法解析输入\n", code: 3, }
+  }
+}
+
+///|
 /// 版本号与仓库地址。`moon.mod` 里也有一份版本号，改版本时两处一起改。
-let version : String = "0.1.2"
+let version : String = "0.1.3"
 
 ///|
 let repo_url : String = "https://github.com/3443476766/usagecost"
@@ -229,6 +334,7 @@ struct Config {
   with_csv : Bool
   color : Bool
   show_version : Bool
+  check : Bool
 }
 
 ///|
@@ -239,6 +345,7 @@ fn parse_args(args : Array[String]) -> Config raise {
   let mut with_csv = false
   let mut color = true
   let mut show_version = false
+  let mut check = false
   let mut warn_percent = 0
   let mut i = 1
   while i < args.length() {
@@ -251,6 +358,9 @@ fn parse_args(args : Array[String]) -> Config raise {
       i = i + 1
     } else if a == "--version" {
       show_version = true
+      i = i + 1
+    } else if a == "--check" {
+      check = true
       i = i + 1
     } else if a == "--warn" {
       if i + 1 >= args.length() {
@@ -292,7 +402,7 @@ fn parse_args(args : Array[String]) -> Config raise {
       extra,
     )
   }
-  Config::{ positional, warn_percent, with_csv, color, show_version, }
+  Config::{ positional, warn_percent, with_csv, color, show_version, check, }
 }
 
 ///|
@@ -302,6 +412,27 @@ fn run(cfg : Config) -> Int32 {
     println("usagecost " + version)
     println(repo_url)
     0
+  } else if cfg.check {
+    if cfg.positional.length() < 2 {
+      println(
+        "错误: --check 需要 <用量记录> <单价表> <预算微元>",
+      )
+      3
+    } else {
+      let budget = if cfg.positional.length() >= 3 {
+        Some(cfg.positional[2])
+      } else {
+        None
+      }
+      let report = check_or_error(
+        cfg.positional[0],
+        cfg.positional[1],
+        budget,
+        cfg.warn_percent,
+      )
+      println(report.text)
+      report.code
+    }
   } else if cfg.positional.length() < 2 {
     print_usage()
     0

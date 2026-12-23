@@ -4,6 +4,8 @@ package "3443476766/usagecost"
 // Values
 pub fn cost_micro(Usage, Price) -> Int64
 
+pub fn cost_micro_upper(Usage, Price) -> Int64
+
 pub fn find_price(Array[Price], String) -> Price raise
 
 pub fn fmt_micro(Int64) -> String

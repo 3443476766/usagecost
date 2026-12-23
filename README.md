@@ -3,11 +3,11 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![check](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml/badge.svg)](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml)
 
-给大模型调用记账的小工具：把 token 用量记录按外置价格表算成钱，按项目 / 模型归集，并给出预算三态判定（正常 / 预警 / 超支）。
+给大模型调用记账的小工具：把 token 用量记录按外置价格表算成钱，按项目 / 模型归集，给出预算三态判定（正常 / 预警 / 超支）；还能在调用前按 `max_tokens` 上限做最坏估算，超出预算就拦停（`--check`）。
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
-**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`，当前版本 `0.1.2`；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并拒绝负数输入与多余位置参数、给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出，`moon add` 默认取最新版）。
+**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`）。`0.1.3` 新增 `--check` 调用前预算检查：按 `max_tokens` 上限做最坏估算，超预算返回退出码 2 拦停；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并拒绝负数输入与多余位置参数、给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出，`moon add` 默认取最新版。
 
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
@@ -111,7 +111,7 @@ dir         # Windows cmd / PowerShell
 | Windows | 双击 `run_demo.bat`；或在 cmd 里执行 `run_demo.bat`，PowerShell 里执行 `.\run_demo.bat`（PowerShell 必须带 `.\` 前缀） |
 | Linux / macOS / Git Bash | `./run_demo.sh` |
 
-脚本会自动切到 UTF-8 代码页（`chcp 65001`），然后把 6 个场景 + 一轮测试全部跑完，不需要记长命令。
+脚本会自动切到 UTF-8 代码页（`chcp 65001`），然后把 7 个场景（含 `--check` 调用前放行与拦停）+ 一轮测试全部跑完，不需要记长命令。
 
 > Windows 脚本里的项目名用 `contract` / `feedback` 而不是「合同模板」/「客户回访」：`cmd.exe` 按系统代码页解析批处理文件，UTF-8 中文写在 `.bat` 里会直接破坏语法（报「此时不应有 …」）。报表正文仍是中文，因为那是 `moon` 打印的。中文项目名的等价命令见 `run_demo.sh` 和下面的示例。
 
@@ -127,7 +127,7 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 57, passed: 57, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 65, passed: 65, failed: 0.` 就说明代码和环境都正常。
 
 ---
 
@@ -171,7 +171,7 @@ usagecost 报表
 ## 三、完整用法
 
 ```
-moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color] [--version]
+moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color] [--check] [--version]
 ```
 
 ### 参数
@@ -185,8 +185,9 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 | `--csv` | 否 | 报表末尾追加 CSV 段，方便粘进 Excel |
 | `--no-color` | 否 | 关掉横幅颜色，**重定向到文件时建议加** |
 | `--version` | 否 | 打印版本号与仓库地址后退出，不看报表 |
+| `--check` | 否 | 调用前预算检查：把每条记录当上限估算，`0` 放行 / `2` 拦停 / `3` 输入有误；需要同时给预算 |
 
-> 三个选项都必须写在 `--` 之后。写在前面时，选项会连同后面那个 `--` 一起原样传给程序，程序把字面量 `--` 当成选项名，报 `错误: 未知选项: --`（退出码 3）。`moon run cmd/main --warn 80 -- ...` 和 `moon run cmd/main --csv -- ...` 实测都是这个报错。
+> 所有选项都必须写在 `--` 之后。写在前面时，选项会连同后面那个 `--` 一起原样传给程序，程序把字面量 `--` 当成选项名，报 `错误: 未知选项: --`（退出码 3）。`moon run cmd/main --warn 80 -- ...` 和 `moon run cmd/main --csv -- ...` 实测都是这个报错。
 
 > 数值约束：token 数、单价、预算都必须是非负整数，token 上限 1,000,000,000、单价上限 1,000,000 微元/千 token；超出上限或填了多余的位置参数会直接报错（退出码 3），不会被静默丢弃或算成负数。金额与中间乘积全程用 Int64，不再有 2,147.48 元的溢出上限。
 
@@ -195,6 +196,54 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 > 两点提醒：一是**币种**，部分厂商官方标价是美元，直接填进去算出来的就是美元而非人民币；
 > 二是**缓存命中价**通常远低于未命中价（豆包 lite 命中缓存时输入约 0.16 元 / 百万，是未命中的两成），本工具只有「输入 / 输出」两列，需要先折算成加权均价再填。
 > 厂商调价后只改这一串数字，不用重新编译。
+
+### 调用前拦停（`--check`）
+
+事后报表只能告诉你「已经花了多少」。要在**花钱之前**停下，得先回答一个问题：这次调用最多会花多少？调用前拿不到真实的输出 token 数，唯一能确定的上限是接口参数 `max_tokens`，所以 `--check` 这样估：
+
+- **已发生的调用**照常写成记录，填日志或接口返回的真实 `input_tokens` / `output_tokens`，按普通口径向下取整记账；
+- **本次待发起的调用**再追加一条记录：`input_tokens` 填用对应模型分词器事先数出来的输入 token 数（包含 system、工具定义、历史消息等全部输入），`output_tokens` 就填这次请求的 `max_tokens` 上限；
+- 工具把每条记录按 `cost_micro_upper` 估算（输入、输出各自向上取整，只会多算不会少算），加起来就是最坏花费；
+- 最坏花费 **大于** 预算 → 打印「拦停」并返回退出码 `2`；**小于等于**预算 → 打印「放行」并返回退出码 `0`；缺预算或输入有误 → 退出码 `3`。传了 `--warn` 时，最坏花费达到预警线只多打一行提示，仍然放行（退出码 `0`）。
+
+例子：已经花掉 3120 微元，本次调用输入 2000 token、`max_tokens 800`，单价 `800 / 2700`，总预算 10000 微元（0.01 元）：
+
+```bash
+moon run cmd/main -- --check \
+  "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-06,合同模板,doubao-seed-2.1-lite,2000,800" \
+  "doubao-seed-2.1-lite,800,2700" 10000
+```
+
+```
+usagecost 调用前预算检查
+记录数: 2
+最坏花费: 0.006880 元 (6880 微元)
+预算: 0.010000 元
+结论: 放行，距预算还剩 0.003120 元
+```
+
+把这次请求的 `max_tokens` 改成 2000（记录末位），最坏花费变成 10120 微元，超出预算 120 微元，退出码变 `2`：
+
+```
+usagecost 调用前预算检查
+记录数: 2
+最坏花费: 0.010120 元 (10120 微元)
+预算: 0.010000 元
+结论: 拦停，最坏花费超出预算 0.000120 元，不要发起调用
+```
+
+接进脚本时**不要只看 stdout，要看退出码**；只有放行才真正发请求，调用完拿接口返回的真实 token 数记一条账，下一次估算再用更新后的累计：
+
+```bash
+if moon run cmd/main -- --check "$SPENT_AND_PLANNED" "$PRICE" "$BUDGET" >/dev/null; then
+  call_model                       # 退出码 0：放行，才真正发起调用
+  append_actual_usage_to_log       # 调用后用接口返回的 usage 记账
+else
+  echo "最坏情况会超预算，已拦停，不发起调用" >&2
+fi
+```
+
+> 边界说清楚：工具本身不调用模型、不联网、不自带分词器。`input_tokens` 要你用对应模型的分词器或厂商的 token 计数接口事先拿到；`max_tokens` 是你在请求里设置的上限。账单上限只能按 `max_tokens` 估，所以拦停是**保守的**（宁可多估、提前停，不会少估放行）。调用后真实花费仍以接口返回的 `usage` 为准记账。
 
 ### 预算三态
 
@@ -231,9 +280,9 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 
 | 退出码 | 含义 |
 |---|---|
-| 0 | 正常 |
-| 1 | 预警 |
-| 2 | 超支 |
+| 0 | 正常（`--check` 下为放行） |
+| 1 | 预警（仅事后报表；`--check` 下预警只提示、仍返回 0） |
+| 2 | 超支（`--check` 下为拦停） |
 | 3 | 输入有误 |
 
 ```bash
@@ -338,9 +387,9 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
 2. 解压，得到 `usagecost-main` 文件夹；
-3. 在这个文件夹里执行 `moon test`，看到 `57 passed` 就成功了。
+3. 在这个文件夹里执行 `moon test`，看到 `65 passed` 就成功了。
 
-命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。这条路径我们实测过：ZIP 解压目录里 `moon test` 57/57 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。ZIP 解压目录里 `moon test` 65/65 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
 
 **Q：中文变乱码，或者多行报表挤成一行。**
 
@@ -355,9 +404,13 @@ Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会�
 
 不在项目根目录。`cd` 到能看到 `moon.mod` 的那一层。注意两种拿代码方式的目录名不同：ZIP 解压是 `usagecost-main`，`git clone` 是 `usagecost`，`cd` 错就进不去。用 `ls` / `dir` 看到 `moon.mod` 才算对。
 
-**Q：把 `--warn 80` / `--csv` / `--no-color` 写在 `--` 前面，报 `错误: 未知选项: --`。**
+**Q：把 `--warn 80` / `--csv` / `--no-color` / `--check` 写在 `--` 前面，报 `错误: 未知选项: --`。**
 
-`moon run` 会把 `--` 之前的选项和后面那个 `--` 一起原样传给程序，程序按自己的参数规则把字面量 `--` 当成选项名，于是报 `未知选项: --` 并以退出码 3 结束。把 `--warn` / `--csv` / `--no-color` 全部写到 `--` 后面即可（`moon run cmd/main -- <用量记录> <单价表> [预算] --warn 80`）。
+`moon run` 会把 `--` 之前的选项和后面那个 `--` 一起原样传给程序，程序按自己的参数规则把字面量 `--` 当成选项名，于是报 `未知选项: --` 并以退出码 3 结束。把 `--warn` / `--csv` / `--no-color` / `--check` 全部写到 `--` 后面即可（`moon run cmd/main -- <用量记录> <单价表> [预算] --warn 80`）。
+
+**Q：`--check` 为什么还要我自己数输入 token？它不能自己数吗？**
+
+不能。本项目是纯离线的算术库，默认 wasm 目标，不带任何厂商的分词器，也不调用接口。输入 token 数请用对应模型的分词器（或厂商的 token 计数接口）事先算好；输出 token 数调用前无法知道，所以用请求里的 `max_tokens` 上限做最坏估算。如果 `max_tokens` 设得比实际大，估算就会偏保守，这是为了避免超预算刻意选的。
 
 **Q：报错说 `usage line needs 5 fields ... got N`。**
 
@@ -402,7 +455,7 @@ usagecost/
 │       ├── moon.pkg          命令行包依赖
 │       ├── main.mbt          命令行入口：参数解析、报表拼装、退出码
 │       └── main_wbtest.mbt   命令行白盒测试（逐字比对报表）
-├── examples/README.md        五组可直接复制的场景（一键脚本里跑的是六组）
+├── examples/README.md        六组可直接复制的场景（一键脚本里跑的是七组）
 ├── run_demo.bat              Windows 一键演示（自动切 UTF-8）
 ├── run_demo.sh               Linux / macOS / Git Bash 一键演示
 ├── .github/workflows/        CI：三平台跑检查、构建、测试与覆盖率
@@ -420,7 +473,7 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 57 个测试全绿
+moon test                                                        # 65 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```
@@ -429,8 +482,8 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 **测试与 CI 覆盖了什么**
 
-- **57 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 26 个、命令行白盒测试 31 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案。
-- **核心库行覆盖 100%**：`moon coverage analyze` 报告的 19 行未覆盖全部位于 `cmd/main/main.mbt`——`main` / `run` 入口（9 行）、`print_usage` 打印语句（7 行）、带颜色横幅的转义码分支（1 行），以及两条防御性兜底分支（`report_or_error` 的未知异常回落、`parse_args` 的越界夹取，各 1 行）；`usagecost.mbt` 的解析、计价、归集、判定、格式化全部被测试走到。
+- **65 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 28 个、命令行白盒测试 37 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、上限估算向上取整、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案、`--check` 的放行 / 拦停 / 缺预算 / 预警只提示四种路径。
+- **核心库行覆盖 100%**：`moon coverage analyze` 报告的 33 行未覆盖全部位于 `cmd/main/main.mbt`——`main` / `run` 入口与 `--check` 分支（14 行）、`print_usage` 打印语句（11 行）、带颜色横幅的转义码分支（1 行），以及七条防御性兜底分支（`report_or_error` / `check_or_error` 的未知异常回落、`build_check` 的空用量 / 空单价 / 非整数预算 / 负预算、`parse_args` 的越界夹取，各 1 行）；`usagecost.mbt` 的解析、计价、上限估算、归集、判定、格式化全部被测试走到。
 - **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macOS（`macos-15`）/ windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。macOS 固定 `macos-15` 而不是 `macos-latest`：后者在排队高峰常被 15 分钟自动取消（0 个 step），与代码无关；Intel 标签不可用，因为 MoonBit 官方的 `setup-moonbit` 只提供 macOS arm64 构建。
 
 ### 作为依赖库使用（最小示例）
@@ -482,7 +535,8 @@ test "最小样例：两行文本算出一笔花费并做预算判定" {
 
 ## 九、已知局限
 
-- 只读取记录里已有的 token 数值，不自行分词统计
+- **不自带分词器。** 普通报表只读取记录里已有的 token 数值；`--check` 的输入 token 数也要调用方先用对应模型的分词器或厂商计数接口算好。`--check` 是在没有发起调用的情况下按 `input_tokens`（分词器计数）+ `output_tokens`（填 `max_tokens` 上限）做最坏估算，不代表实际花费；调用后真实输出以接口返回的 `usage` 为准记账。
+- **`--check` 是保守上限，不是精确预测。** 它逐条向上取整（可能比精确值多几微元），并且依赖你填的 `max_tokens` 与输入 token 计数正确；`max_tokens` 填得偏大只会更保守。它也不知道厂商的分档计价、缓存命中或阶梯折扣，这些仍按前文的口径先折算成单价。`--check` 不支持 `--csv`。
 - 不做汇率换算，价格表须与账单币种一致
 - 不自动更新价格表，需人工维护
 - 参数长度受命令行长度限制，超大批量建议后续版本支持按文件路径读取

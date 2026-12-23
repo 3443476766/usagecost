@@ -48,5 +48,13 @@ bar; echo " 场景 6 - 宽容输入（全角逗号、多余空格、末尾多余
 moon run cmd/main -- "2026-12-05， 合同模板 , doubao-seed-2.1-lite , 1200 , 800 ；" "doubao-seed-2.1-lite，800，2700" 10000
 echo
 
+bar; echo " 场景 7 - 调用前预算检查 --check：放行（退出码 0）与拦停（退出码 2）"; bar
+moon run cmd/main -- --check "$USAGE;2026-12-06,合同模板,doubao-seed-2.1-lite,2000,800" "$PRICE" 10000
+echo "[退出码] $?"
+echo
+moon run cmd/main -- --check "$USAGE;2026-12-06,合同模板,doubao-seed-2.1-lite,2000,2000" "$PRICE" 10000
+echo "[退出码] $?"
+echo
+
 bar; echo " 测试"; bar
 moon test

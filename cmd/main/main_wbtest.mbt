@@ -543,3 +543,84 @@ test "参数解析：多个多余位置参数按空格拼接" {
   }
   assert_true(caught)
 }
+
+///|
+test "参数解析：--check 被识别为调用前预算检查" {
+  let cfg = parse_args([
+    "usagecost", "--check", "2026-12-06,alpha,model-a,2000,800", "model-a,800,2700",
+    "10000",
+  ])
+  assert_true(cfg.check)
+  assert_eq(cfg.positional.length(), 3)
+}
+
+///|
+/// 调用前检查：已发生用量 + 本次上限用量（output_tokens 填 max_tokens）合计不超预算就放行。
+test "调用前检查：已花 3120 + 本次最坏 3760 <= 预算 10000，放行退出码 0" {
+  let r = check_or_error(
+    "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-06,合同模板,doubao-seed-2.1-lite,2000,800",
+    "doubao-seed-2.1-lite,800,2700",
+    Some("10000"),
+    0,
+  )
+  assert_eq(r.code, 0)
+  assert_true(r.text.contains("记录数: 2"))
+  assert_true(r.text.contains("最坏花费: 0.006880 元 (6880 微元)"))
+  assert_true(r.text.contains("结论: 放行，距预算还剩 0.003120 元"))
+}
+
+///|
+/// 把本次调用的 max_tokens 从 800 提到 2000：最坏花费 10120 > 10000，必须在调用前拦停。
+test "调用前检查：max_tokens 提到 2000 后最坏 10120 > 10000，拦停退出码 2" {
+  let r = check_or_error(
+    "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-06,合同模板,doubao-seed-2.1-lite,2000,2000",
+    "doubao-seed-2.1-lite,800,2700",
+    Some("10000"),
+    0,
+  )
+  assert_eq(r.code, 2)
+  assert_true(r.text.contains("最坏花费: 0.010120 元 (10120 微元)"))
+  assert_true(
+    r.text.contains("结论: 拦停，最坏花费超出预算 0.000120 元"),
+  )
+}
+
+///|
+/// 上限估算比普通计价更保守：1 token × 999 微元/千 token 普通计价舍成 0，
+/// 预算 1 微元时普通计价会说正常，但调用前检查必须按 2 微元拦停。
+test "调用前检查：向上取整比普通计价保守，预算 1 微元也拦停" {
+  let usage = "2026-12-06,alpha,model-a,1,1"
+  let price = "model-a,999,999"
+  assert_eq(text_of(usage, price, Some("1"), 0, false).contains("正常"), true)
+  let r = check_or_error(usage, price, Some("1"), 0)
+  assert_eq(r.code, 2)
+  assert_true(r.text.contains("最坏花费: 0.000002 元 (2 微元)"))
+}
+
+///|
+test "调用前检查：没给预算属于输入错误，退出码 3" {
+  let r = check_or_error(
+    "2026-12-06,alpha,model-a,2000,800",
+    "model-a,800,2700",
+    None,
+    0,
+  )
+  assert_eq(r.code, 3)
+  assert_true(r.text.contains("--check 必须提供预算微元"))
+}
+
+///|
+/// 到预警线只提示、不拦：预算 8000 的 80% 是 6400，最坏 6880 已越线，但仍放行。
+test "调用前检查：到预警线只提示仍放行，退出码 0" {
+  let r = check_or_error(
+    "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-06,合同模板,doubao-seed-2.1-lite,2000,800",
+    "doubao-seed-2.1-lite,800,2700",
+    Some("8000"),
+    80,
+  )
+  assert_eq(r.code, 0)
+  assert_true(r.text.contains("结论: 放行"))
+  assert_true(
+    r.text.contains("提示: 最坏花费已达预警线 80%（仍放行）"),
+  )
+}
