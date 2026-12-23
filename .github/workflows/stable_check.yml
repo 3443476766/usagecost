@@ -15,11 +15,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS 固定用 macos-15 而不是 macos-latest：后者当前指向 macOS 26 arm64，
-        # 2026 下半年 arm64 容量紧张，任务常排队 15 分钟后被自动取消（0 个 step）；
-        # macos-15（同为 arm64）实测能立刻拿到机器。Intel 标签不可用，因为
-        # MoonBit 官方的 setup-moonbit 只提供 macOS aarch64 构建。
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # 只把能稳定领取机器的 Linux / Windows 放进必过 CI。
+        # 2026-12 GitHub 托管的 macOS arm64 公共 runner 容量紧张：本仓库 12-23
+        # 的两次 push 在 0 个 step 执行前排队 15 分钟即 cancelled，导致整条
+        # workflow 变红。setup-moonbit 只支持 macOS arm64，不能换 Intel 规避；
+        # 也不使用 continue-on-error 掩盖取消。macOS 上的 sh/bash 用法仍保留
+        # 文档支持，MoonBit 测试目标是跨平台的 wasm / js，不依赖系统 C 编译器。
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     continue-on-error: false
     steps:
@@ -77,4 +79,3 @@ jobs:
             echo "::warning::moon coverage analyze 执行失败（不影响验收，仅提示）"
             tail -20 coverage.log
           fi
-

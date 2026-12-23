@@ -458,7 +458,7 @@ usagecost/
 ├── examples/README.md        六组可直接复制的场景（一键脚本里跑的是七组）
 ├── run_demo.bat              Windows 一键演示（自动切 UTF-8）
 ├── run_demo.sh               Linux / macOS / Git Bash 一键演示
-├── .github/workflows/        CI：三平台跑检查、构建、测试与覆盖率
+├── .github/workflows/        CI：Linux 与 Windows 跑检查、构建、测试与覆盖率
 ├── .githooks/pre-commit      本地提交前检查
 ├── .gitattributes            行尾规则（文本 LF，批处理 CRLF）
 └── LICENSE                   Apache-2.0
@@ -484,7 +484,7 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 - **65 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 28 个、命令行白盒测试 37 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、上限估算向上取整、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案、`--check` 的放行 / 拦停 / 缺预算 / 预警只提示四种路径。
 - **核心库行覆盖 100%**：`moon coverage analyze` 报告的 33 行未覆盖全部位于 `cmd/main/main.mbt`——`main` / `run` 入口与 `--check` 分支（14 行）、`print_usage` 打印语句（11 行）、带颜色横幅的转义码分支（1 行），以及七条防御性兜底分支（`report_or_error` / `check_or_error` 的未知异常回落、`build_check` 的空用量 / 空单价 / 非整数预算 / 负预算、`parse_args` 的越界夹取，各 1 行）；`usagecost.mbt` 的解析、计价、上限估算、归集、判定、格式化全部被测试走到。
-- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / macOS（`macos-15`）/ windows 三个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。macOS 固定 `macos-15` 而不是 `macos-latest`：后者在排队高峰常被 15 分钟自动取消（0 个 step），与代码无关；Intel 标签不可用，因为 MoonBit 官方的 `setup-moonbit` 只提供 macOS arm64 构建。
+- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / windows 两个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。GitHub 托管的 macOS arm64 公共 runner 容量紧张，曾多次在 0 个 step 执行前排队 15 分钟即被取消，导致整条 CI 误报红；`setup-moonbit` 只支持 macOS arm64，无法换 Intel 规避，因此不把 macOS 列为必过 CI，也不伪造其通过结果。工具运行时只依赖 wasm / js 目标与 Node（若跑 CLI），不使用系统 C 编译器；Linux/macOS/Git Bash 的手动运行方式仍见上文。
 
 ### 作为依赖库使用（最小示例）
 
