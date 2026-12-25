@@ -54,13 +54,57 @@ let max_tokens : Int64 = 1000000000L
 let max_price : Int64 = 1000000L
 
 ///|
+/// 不允许直接进入终端、CSV 或错误信息的字符：C0/C1 控制字符、
+/// 双向文本控制符、行分隔符和 BOM。它们没有业务含义，却可以改写终端显示。
+fn is_unsafe_char(ch : Char) -> Bool {
+  if ch.is_control() {
+    return true
+  }
+  let code = ch.to_int()
+  code == 0x2028 ||
+  code == 0x2029 ||
+  code == 0x200E ||
+  code == 0x200F ||
+  code == 0x061C ||
+  code == 0xFEFF ||
+  (code >= 0x202A && code <= 0x202E) ||
+  (code >= 0x2066 && code <= 0x2069)
+}
+
+///|
+/// 把不可信文本里的危险字符替换成 `?`，保留正常文字，供终端输出前使用。
+/// 这是显示层兜底，不是数据清洗；原始输入校验见 `validate_label`。
+pub fn sanitize_terminal(text : String) -> String {
+  let out = StringBuilder::StringBuilder()
+  for ch in text {
+    out.write_char(if is_unsafe_char(ch) { '?' } else { ch })
+  }
+  out.to_string()
+}
+
+///|
+/// 日期、项目名、模型名等标签必须非空，且不能含控制字符或双向文本控制符。
+fn validate_label(field : String, label : String) -> Unit raise {
+  if field == "" {
+    raise Failure(label + " 不能为空")
+  }
+  for ch in field {
+    if is_unsafe_char(ch) {
+      raise Failure(
+        label + " 含不支持的控制字符或双向文本控制符",
+      )
+    }
+  }
+}
+
+///|
 /// 解析一个非负整数字段：要求是整数、不能为负、不能超过上限。
 fn parse_nonneg_int(field : String, label : String, max : Int64) -> Int64 raise {
   let n : Int64 = @string.parse_int64(field) catch {
-    _ => raise Failure(label + " 必须是整数: " + field)
+    _ => raise Failure(label + " 必须是整数: " + sanitize_terminal(field))
   }
   if n < 0L {
-    raise Failure(label + " 不能为负数: " + field)
+    raise Failure(label + " 不能为负数: " + sanitize_terminal(field))
   }
   if n > max {
     raise Failure(
@@ -68,7 +112,7 @@ fn parse_nonneg_int(field : String, label : String, max : Int64) -> Int64 raise 
       " 超出支持范围（上限 " +
       max.to_string() +
       "）: " +
-      field,
+      sanitize_terminal(field),
     )
   }
   n
@@ -83,9 +127,12 @@ pub fn parse_usage_line(line : String) -> Usage raise {
       "usage line needs 5 fields (date,project,model,input_tokens,output_tokens), got " +
       f.length().to_string() +
       ": " +
-      line,
+      sanitize_terminal(line),
     )
   }
+  validate_label(f[0], "日期")
+  validate_label(f[1], "项目名")
+  validate_label(f[2], "模型名")
   Usage::{
     date: f[0],
     project: f[1],
@@ -104,9 +151,10 @@ pub fn parse_price_line(line : String) -> Price raise {
       "price line needs 3 fields (model,input_micro_per_ktoken,output_micro_per_ktoken), got " +
       f.length().to_string() +
       ": " +
-      line,
+      sanitize_terminal(line),
     )
   }
+  validate_label(f[0], "模型名")
   Price::{
     model: f[0],
     input_micro_per_ktoken: parse_nonneg_int(f[1], "输入单价", max_price),
@@ -116,13 +164,22 @@ pub fn parse_price_line(line : String) -> Price raise {
 
 ///|
 /// 按模型名查单价，查不到就明确报错，不做静默兜底。
+/// 同一模型出现多条价格时同样报错：静默采用第一条可能低估成本、误放行调用。
 pub fn find_price(prices : Array[Price], model : String) -> Price raise {
+  let mut found : Price? = None
   for p in prices {
     if p.model == model {
-      return p
+      match found {
+        Some(_) =>
+          raise Failure("模型有重复报价: " + sanitize_terminal(model))
+        None => found = Some(p)
+      }
     }
   }
-  raise Failure("unknown model: " + model)
+  match found {
+    Some(p) => p
+    None => raise Failure("unknown model: " + sanitize_terminal(model))
+  }
 }
 
 ///|
@@ -274,7 +331,12 @@ pub fn fmt_micro(micro : Int64) -> String {
 pub fn render_rows(title : String, rows : Array[(String, Int64)]) -> String {
   let mut out = title + "\n"
   for row in rows {
-    out = out + "  " + row.0 + "  " + fmt_micro(row.1) + " 元\n"
+    out = out +
+      "  " +
+      sanitize_terminal(row.0) +
+      "  " +
+      fmt_micro(row.1) +
+      " 元\n"
   }
   out
 }
@@ -282,15 +344,24 @@ pub fn render_rows(title : String, rows : Array[(String, Int64)]) -> String {
 ///|
 /// 按 RFC 4180 转义一个 CSV 文本字段：
 /// 含逗号、双引号、换行的字段用双引号包起来，内部双引号成对；
-/// 以 `=` `+` `-` `@` 开头的文本会被表格软件当成公式，前面补一个单引号，
+/// 首个非空白/非控制字符是 `=` `+` `-` `@` 的文本会被表格软件当成公式，
+/// 或开头是 ASCII 控制符/空白时，前面补一个单引号，
 /// 防止打开 CSV 时触发公式注入（项目名可以以这些字符开头，例如 `=1+1`）。
 fn csv_escape(field : String) -> String {
-  let risky = field.has_prefix("=") ||
-    field.has_prefix("+") ||
-    field.has_prefix("-") ||
-    field.has_prefix("@") ||
+  let mut first = '\u{0}'
+  for ch in field {
+    if !ch.is_control() && !ch.is_whitespace() {
+      first = ch
+      break
+    }
+  }
+  let risky = first == '=' ||
+    first == '+' ||
+    first == '-' ||
+    first == '@' ||
     field.has_prefix("\t") ||
-    field.has_prefix("\r")
+    field.has_prefix("\r") ||
+    field.has_prefix("\n")
   let body = if risky { "'" + field } else { field }
   let needs_quote = body.contains(",") ||
     body.contains("\"") ||

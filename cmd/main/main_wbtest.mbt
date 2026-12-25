@@ -624,3 +624,177 @@ test "调用前检查：到预警线只提示仍放行，退出码 0" {
     r.text.contains("提示: 最坏花费已达预警线 80%（仍放行）"),
   )
 }
+
+///|
+fn parse_error_msg(args : Array[String]) -> String {
+  try {
+    let _ = parse_args(args)
+    ""
+  } catch {
+    Failure(msg) => msg
+    _ => ""
+  }
+}
+
+///|
+fn maxed_usage_arg(n : Int32) -> String {
+  let out = StringBuilder::StringBuilder()
+  for i = 0; i < n; i = i + 1 {
+    if i > 0 {
+      out.write_char(';')
+    }
+    out.write_string("2026-12-05,a,m,1000000000,1000000000")
+  }
+  out.to_string()
+}
+
+///|
+test "重复报价：报表与调用前检查都退出码 3，不能静默取第一条" {
+  let r = report_or_error(
+    "2026-12-01,a,m,1000,0",
+    "m,1000,0;m,1,0",
+    Some("1000"),
+    0,
+    false,
+    false,
+  )
+  assert_eq(r.code, 3)
+  assert_true(r.text.contains("重复报价"))
+  assert_false(r.text.contains("总花费"))
+  let c = check_or_error(
+    "2026-12-01,a,m,1000,0;2026-12-02,b,m,1000000000,0",
+    "m,1000,0;m,1,0",
+    Some("1000"),
+    0,
+  )
+  assert_eq(c.code, 3)
+  assert_true(c.text.contains("重复报价"))
+  assert_false(c.text.contains("结论"))
+}
+
+///|
+test "终端注入：项目名带 ESC 时报表与检查都拒绝且不回显原始控制符" {
+  let usage = "2026-12-01,a\u{1b}[31mRED,m,1000,0"
+  let r = report_or_error(usage, "m,1000,0", None, 0, false, false)
+  assert_eq(r.code, 3)
+  assert_true(r.text.contains("控制字符"))
+  assert_false(r.text.contains("\u{1b}"))
+  let c = check_or_error(usage, "m,1000,0", Some("1000"), 0)
+  assert_eq(c.code, 3)
+  assert_false(c.text.contains("\u{1b}"))
+  // 数值解析失败原本会把整个字段拼进错误信息，也必须清理掉 ESC。
+  let bad_num = report_or_error(
+    "2026-12-01,a,m,1,2\u{1b}[2J",
+    "m,1,2",
+    None,
+    0,
+    false,
+    false,
+  )
+  assert_eq(bad_num.code, 3)
+  assert_true(bad_num.text.contains("必须是整数"))
+  assert_false(bad_num.text.contains("\u{1b}"))
+  assert_true(bad_num.text.contains("2?[2J"))
+}
+
+///|
+test "累计上限：边界可加，越界明确报错而不是回绕" {
+  assert_eq(add_total(max_total_micro - 1L, 1L), max_total_micro)
+  let msg = try {
+    let _ = add_total(max_total_micro, 1L)
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(msg.contains("累计金额超出支持范围"))
+}
+
+///|
+test "累计上限：报表边界 4611 条可核算，4612 条报错不退化为负数" {
+  let price = "m,1000000,1000000"
+  let ok = report_or_error(maxed_usage_arg(4611), price, None, 0, false, false)
+  assert_eq(ok.code, 0)
+  assert_true(
+    ok.text.contains(
+      "总花费: 9222000000.000000 元 (9222000000000000 微元)",
+    ),
+  )
+  let over = report_or_error(
+    maxed_usage_arg(4612),
+    price,
+    None,
+    0,
+    false,
+    false,
+  )
+  assert_eq(over.code, 3)
+  assert_true(over.text.contains("累计金额超出支持范围"))
+  assert_false(over.text.contains("总花费"))
+}
+
+///|
+test "累计上限：调用前检查超限也报错，不因回绕而误放行" {
+  let r = check_or_error(
+    maxed_usage_arg(4612),
+    "m,1000000,1000000",
+    Some("9223372036854775807"),
+    0,
+  )
+  assert_eq(r.code, 3)
+  assert_true(r.text.contains("累计金额超出支持范围"))
+  assert_false(r.text.contains("结论"))
+}
+
+///|
+test "参数解析：--warn 超出 0-100 直接报错，不再静默截断" {
+  for bad in ["-1", "101", "999999999999"] {
+    let msg = parse_error_msg([
+      "usagecost", "2026-12-01,a,m,1,2", "m,1,2", "--warn", bad,
+    ])
+    assert_true(msg.contains("预警线必须是 0-100 的整数"))
+  }
+  let low = parse_args([
+    "usagecost", "2026-12-01,a,m,1,2", "m,1,2", "--warn", "0",
+  ])
+  let high = parse_args([
+    "usagecost", "2026-12-01,a,m,1,2", "m,1,2", "--warn", "100",
+  ])
+  assert_eq(low.warn_percent, 0)
+  assert_eq(high.warn_percent, 100)
+}
+
+///|
+test "参数解析：--check 与 --csv 互斥，两种顺序都拒绝" {
+  for
+    args in [
+      ["usagecost", "--check", "--csv", "u", "p", "100"],
+      ["usagecost", "--csv", "--check", "u", "p", "100"],
+    ] {
+    let msg = parse_error_msg(args)
+    assert_true(msg.contains("--check 不支持与 --csv 同时使用"))
+  }
+  // --version 保持短路径：只显示版本，不因同时带的选项报错。
+  let cfg = parse_args(["usagecost", "--version", "--check", "--csv"])
+  assert_true(cfg.show_version)
+}
+
+///|
+test "参数解析：未知选项提示同时列出 --check" {
+  let msg = parse_error_msg(["usagecost", "u", "p", "100", "--bogus"])
+  assert_true(msg.contains("未知选项"))
+  assert_true(msg.contains("--check"))
+}
+
+///|
+test "退出码：只给一条位置参数时返回 3，零参数仍显示用法返回 0" {
+  let missing = parse_args(["usagecost", "2026-12-01,a,m,1,2"])
+  assert_eq(run(missing), 3)
+  let no_args = parse_args(["usagecost"])
+  assert_eq(run(no_args), 0)
+}
+
+///|
+test "版本：CLI 版本号已更新为 0.1.4" {
+  assert_eq(version, "0.1.4")
+}

@@ -333,3 +333,96 @@ test "预算判定：金额超过 Int32 上限仍正确" {
   assert_true(v.warn)
   assert_eq(@usagecost.fmt_micro(2147483648), "2147.483648")
 }
+
+///|
+test "重复报价：同一模型多条价格必须报错，不能静默采用第一条" {
+  let prices : Array[@usagecost.Price] = [
+    { model: "m", input_micro_per_ktoken: 1, output_micro_per_ktoken: 2, },
+    { model: "m", input_micro_per_ktoken: 999, output_micro_per_ktoken: 999, },
+  ]
+  let msg = try {
+    let _ = @usagecost.find_price(prices, "m")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(msg.contains("重复报价"))
+  assert_true(msg.contains("m"))
+  let other : Array[@usagecost.Price] = [
+    { model: "m", input_micro_per_ktoken: 1, output_micro_per_ktoken: 2, },
+    { model: "n", input_micro_per_ktoken: 3, output_micro_per_ktoken: 4, },
+  ]
+  assert_eq(@usagecost.find_price(other, "m").input_micro_per_ktoken, 1)
+  assert_eq(@usagecost.find_price(other, "n").output_micro_per_ktoken, 4)
+}
+
+///|
+test "解析：空标签、控制字符、双向文本控制符全部拒绝" {
+  let bad_lines = [
+    "2026-12-01,,m,1,2", ",a,m,1,2", "2026-12-01,a,,1,2", "2026-12-01,a\u{1b}[31mRED,m,1,2",
+    "2026-12-01,a\rb,m,1,2", "2026-12-01,\u{202e}isp,m,1,2", "2026-12-01,a\u{2066}m,1,2",
+    "2026-12-01,a\u{feff}m,1,2",
+  ]
+  let mut rejected = 0
+  for line in bad_lines {
+    let msg = try {
+      let _ = @usagecost.parse_usage_line(line)
+      ""
+    } catch {
+      Failure(m) => m
+      _ => ""
+    }
+    if msg != "" {
+      rejected += 1
+      assert_false(msg.contains("\u{1b}"))
+      assert_false(msg.contains("\u{202e}"))
+    }
+  }
+  assert_eq(rejected, bad_lines.length())
+  let price_msg = try {
+    let _ = @usagecost.parse_price_line("m\u{1b}[31m,1,2")
+    ""
+  } catch {
+    Failure(m) => m
+    _ => ""
+  }
+  assert_true(price_msg.contains("模型名"))
+  assert_false(price_msg.contains("\u{1b}"))
+  // 正常中文、全角标点和 emoji 不受影响。
+  let ok = @usagecost.parse_usage_line(
+    "2026-12-01,合同模板（甲）,模型-A,1,2",
+  )
+  assert_eq(ok.project, "合同模板（甲）")
+  let ok_price = @usagecost.parse_price_line("模型-A,1,2")
+  assert_eq(ok_price.model, "模型-A")
+}
+
+///|
+test "终端清理：去掉 ESC、换行和双向覆盖符，但保留正常字符" {
+  let raw = "a\u{1b}[31mRED\nb\u{202e}倒序\u{2028}c"
+  let clean = @usagecost.sanitize_terminal(raw)
+  assert_eq(clean, "a?[31mRED?b?倒序?c")
+  let rows = @usagecost.render_rows("按项目", [("x\u{1b}[2J\u{202e}y", 1)])
+  assert_false(rows.contains("\u{1b}"))
+  assert_false(rows.contains("\u{202e}"))
+  assert_true(rows.contains("x?[2J?y"))
+  // 自带标题是可信常量，不做转义。
+  assert_eq(@usagecost.sanitize_terminal("中文 123"), "中文 123")
+}
+
+///|
+test "CSV：前导空白或控制字符后的公式同样补单引号" {
+  let csv = @usagecost.render_csv([
+    (" =1+1", 1),
+    ("\t+2+2", 2),
+    ("\u{0}\u{1}-3-3", 3),
+    ("@SUM(A1)", 4),
+    ("安全项目", 5),
+  ])
+  assert_true(csv.contains("\n' =1+1,1,0.000001\n"))
+  assert_true(csv.contains("\n'\t+2+2,2,0.000002\n"))
+  assert_true(csv.contains("\n'\u{0}\u{1}-3-3,3,0.000003\n"))
+  assert_true(csv.contains("\n'@SUM(A1),4,0.000004\n"))
+  assert_true(csv.contains("\n安全项目,5,0.000005\n"))
+}

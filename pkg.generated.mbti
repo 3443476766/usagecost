@@ -1,4 +1,4 @@
-// Generated file, DON'T EDIT IT
+// Generated using `moon info`, DON'T EDIT IT
 package "3443476766/usagecost"
 
 // Values
@@ -21,6 +21,8 @@ pub fn parse_usage_line(String) -> Usage raise
 pub fn render_csv(Array[(String, Int64)]) -> String
 
 pub fn render_rows(String, Array[(String, Int64)]) -> String
+
+pub fn sanitize_terminal(String) -> String
 
 pub fn total_micro(Array[Int64]) -> Int64
 

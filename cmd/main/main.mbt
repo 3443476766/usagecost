@@ -28,6 +28,24 @@ struct Report {
 }
 
 ///|
+/// 累计金额上限：保证 `total * 1000`（比例格式化）和后续加法不溢出 Int64。
+/// 约 92.23 亿元；正常账单远低于此，触顶时明确报错而不是回绕成负数。
+let max_total_micro : Int64 = 9223372036854775L
+
+///|
+/// 带溢出检查的求累加，防止总花费或最坏花费翻负后误放行。
+fn add_total(total : Int64, cost : Int64) -> Int64 raise {
+  if cost > max_total_micro - total {
+    raise Failure(
+      "累计金额超出支持范围（上限 " +
+      max_total_micro.to_string() +
+      " 微元），请拆分记录后重试",
+    )
+  }
+  total + cost
+}
+
+///|
 /// 横幅的上下边框。抽成常量，避免正文拼接时重复书写。
 let banner_rule : String = "============================================================\n"
 
@@ -152,7 +170,7 @@ fn build_report(
     let u = @lib.parse_usage_line(line)
     let p = @lib.find_price(prices, u.model)
     let c = @lib.cost_micro(u, p)
-    total = total + c
+    total = add_total(total, c)
     by_project.push((u.project, c))
     by_model.push((u.model, c))
   }
@@ -222,7 +240,11 @@ fn report_or_error(
   color : Bool,
 ) -> Report {
   build_report(usage_arg, price_arg, budget_arg, warn_percent, with_csv, color) catch {
-    Failure(msg) => Report::{ text: "错误: " + msg + "\n", code: 3, }
+    Failure(msg) =>
+      Report::{
+        text: "错误: " + @lib.sanitize_terminal(msg) + "\n",
+        code: 3,
+      }
     _ => Report::{ text: "错误: 无法解析输入\n", code: 3, }
   }
 }
@@ -271,7 +293,7 @@ fn build_check(
   for line in usage_lines {
     let u = @lib.parse_usage_line(line)
     let p = @lib.find_price(prices, u.model)
-    total = total + @lib.cost_micro_upper(u, p)
+    total = add_total(total, @lib.cost_micro_upper(u, p))
   }
   let over = total > limit
   let mut out = "usagecost 调用前预算检查\n"
@@ -314,14 +336,18 @@ fn check_or_error(
   warn_percent : Int32,
 ) -> Report {
   build_check(usage_arg, price_arg, budget_arg, warn_percent) catch {
-    Failure(msg) => Report::{ text: "错误: " + msg + "\n", code: 3, }
+    Failure(msg) =>
+      Report::{
+        text: "错误: " + @lib.sanitize_terminal(msg) + "\n",
+        code: 3,
+      }
     _ => Report::{ text: "错误: 无法解析输入\n", code: 3, }
   }
 }
 
 ///|
 /// 版本号与仓库地址。`moon.mod` 里也有一份版本号，改版本时两处一起改。
-let version : String = "0.1.3"
+let version : String = "0.1.4"
 
 ///|
 let repo_url : String = "https://github.com/3443476766/usagecost"
@@ -372,8 +398,12 @@ fn parse_args(args : Array[String]) -> Config raise {
         _ => None
       }
       match raw {
-        Some(n) =>
-          warn_percent = if n < 0 { 0 } else if n > 100 { 100 } else { n }
+        Some(n) => {
+          if n < 0 || n > 100 {
+            raise Failure("预警线必须是 0-100 的整数: " + args[i + 1])
+          }
+          warn_percent = n
+        }
         None =>
           raise Failure("预警线必须是 0-100 的整数: " + args[i + 1])
       }
@@ -382,12 +412,17 @@ fn parse_args(args : Array[String]) -> Config raise {
       raise Failure(
         "未知选项: " +
         a +
-        "（可用: --warn 百分比 / --csv / --no-color / --version）",
+        "（可用: --warn 百分比 / --csv / --no-color / --version / --check）",
       )
     } else {
       positional.push(a)
       i = i + 1
     }
+  }
+  if !show_version && check && with_csv {
+    raise Failure(
+      "--check 不支持与 --csv 同时使用；请分开执行检查与导出",
+    )
   }
   if positional.length() > 3 {
     let mut extra = ""
@@ -433,9 +468,12 @@ fn run(cfg : Config) -> Int32 {
       println(report.text)
       report.code
     }
-  } else if cfg.positional.length() < 2 {
+  } else if cfg.positional.length() == 0 {
     print_usage()
     0
+  } else if cfg.positional.length() == 1 {
+    println("错误: 需要 <用量记录> <单价表> [预算微元]")
+    3
   } else {
     let budget = if cfg.positional.length() >= 3 {
       Some(cfg.positional[2])
@@ -460,7 +498,7 @@ fn main {
   let args = @env.args()
   let parsed : Config? = Some(parse_args(args)) catch {
     Failure(msg) => {
-      println("错误: " + msg)
+      println("错误: " + @lib.sanitize_terminal(msg))
       println("")
       print_usage()
       None
