@@ -537,9 +537,9 @@ textarea:focus, input:focus {
   font-size: 14px;
 }
 .input-wrap input:focus { background: transparent; box-shadow: none; }
-.input-wrap-warn input { appearance: textfield; -moz-appearance: textfield; }
-.input-wrap-warn input::-webkit-outer-spin-button,
-.input-wrap-warn input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.input-wrap-suffix input { appearance: textfield; -moz-appearance: textfield; }
+.input-wrap-suffix input::-webkit-outer-spin-button,
+.input-wrap-suffix input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 .check-toggle {
   display: flex;
@@ -970,7 +970,7 @@ td:first-child { max-width: 180px; font-weight: 600; overflow-wrap: anywhere; }
   .form-grid { grid-template-columns: 1fr; }
   textarea { min-height: 120px; }
   #usage { min-height: 190px; }
-  #prices { min-height: 138px; }
+  #price { min-height: 138px; }
   .presets { justify-content: flex-start; }
   .preset-wrap { align-items: flex-start; width: 100%; }
   .options { padding: 14px; }

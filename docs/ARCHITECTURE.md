@@ -80,7 +80,7 @@
 
 - 异步输入用 240 ms 防抖重新计算；预设按钮与复选框立即计算。
 - `data.mode === "report"` 时读取 `budget.verdict`（`normal/warn/over`）决定标签和配色；`data.mode === "check"` 时读取 `decision`（`allow/block`）、`worst_*`、`delta_*` 与 `warning`。
-- 非法输入返回带 `error` 的 JSON 且退出码 3，页面展示后端原始错误信息。
+- 非法输入返回带 `error` 的 JSON 且退出码 3，页面展示可读的错误信息；其中「调用前检查缺预算」的原 CLI 提示会映射为面向网页表单的说明。
 - 文本输出按 UTF-8 解码；所有计算在页面当前实例的内存中完成，不上传、不持久化。
 
 ### 4.3 为什么另设 `cmd/web`
@@ -91,7 +91,7 @@ CLI 入口读取进程参数并打印彩色文本，依赖 `@env` 与平台 I/O�
 
 - `index.html`：语义化地标、三步上手卡、带状态色点的口语化示例按钮、可折叠的输入格式说明、既有表单标签与错误区域；结果区有一句话结论横幅（`role="status" aria-live="polite"`）、三张摘要卡、项目/模型明细与可展开的原始 JSON。
 - `styles.css`：本地系统字体栈与 CSS 变量；深蓝/琥珀主题、首屏双列与窄屏单列、示例/开关/结论横幅的语义化配色、`prefers-reduced-motion` 降级。
-- `app.js`：仅负责 WASM 加载与数值 ABI 调用、输入校验、状态展示、剪贴板复制（失败时回退到隐藏 textarea + `execCommand`）与错误展示。没有业务计费公式；展示层只用 `BigInt` 对内核已算好的整数微元做「剩余 / 多出」差额格式化，避免浮点误差。实际账单模式突出余额或超支，调用前预测模式突出最坏花费、真实预算占用百分比与放行/拦停结论，五种示例与无预算、预警放行、零预算路径均有对应文案。
+- `app.js`：仅负责 WASM 加载与数值 ABI 调用、输入校验、状态展示、剪贴板复制（失败时回退到隐藏 textarea + `execCommand`）与错误展示。没有业务计费公式；展示层用 `BigInt` 解析内核输出的定点金额字符串，完成「剩余 / 多出」差额、微元注释与分项占比，避免超过 JS 安全整数范围时丢微元。占比与内核 `fmt_percent` 一致按一位小数向下截断，进度条使用同一精确值。实际账单模式突出余额或超支，调用前预测模式突出最坏花费、真实预算占用百分比与放行/拦停结论，五种示例与无预算、预警放行、零预算路径均有对应文案。
 - `usagecost.wasm`：由 `scripts/build-web.sh` 从 `moon build --target wasm-gc --release` 的 `_build/wasm-gc/release/build/cmd/web/web.wasm` 复制而来，是生成物（见 `.gitignore`），随 Pages 部署。
 
 本地预览：
