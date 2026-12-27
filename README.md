@@ -3,11 +3,11 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![check](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml/badge.svg)](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml)
 
-给大模型调用记账的小工具：把 token 用量记录按外置价格表算成钱，按项目 / 模型归集，给出预算三态判定（正常 / 预警 / 超支）；还能在调用前按 `max_tokens` 上限做最坏估算，超出预算就拦停（`--check`）。
+给大模型调用记账的小工具：把 token 用量记录按外置价格表算成钱，按项目 / 模型归集，给出预算三态判定（正常 / 预警 / 超支）；还能在调用前按 `max_tokens` 上限做最坏估算，超出预算就拦停（`--check`）。需要接入脚本或看板时，加 `--json` 获取稳定的单行机器可读输出。
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
-**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`）。公开可安装的 `0.1.3` 新增 `--check` 调用前预算检查：按 `max_tokens` 上限做最坏估算，超预算返回退出码 2 拦停；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并拒绝负数输入与多余位置参数、给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出。当前仓库工作树是 **`0.1.4` 加固版**：拒绝重复报价、校验标签中的控制字符与双向文本控制符、错误信息/报表统一清理终端控制符、累加金额溢出检查、拒绝 `--check --csv` 与越界 `--warn`、补全缺参退出码；需要发布后 `moon add` 才会默认取到 `0.1.4`。
+**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`）。最新公开版 **`0.1.5`** 新增 `--json`：普通报表、`--check` 与错误均可输出单行 JSON，金额同时给整数微元与定点小数字符串，退出码语义不变；`0.1.4` 加固了重复报价、标签控制字符/双向控制符、终端清理、累计金额溢出、`--check --csv` 互斥与越界 `--warn`；`0.1.3` 新增 `--check` 调用前预算检查；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出。`moon add 3443476766/usagecost` 会取到最新发布版。
 
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
@@ -27,12 +27,12 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800" "do
 moon version --all    # 同时打印 moon / moonc / moonrun 版本
 ```
 
-`moonc` 版本要求 **v1.0.0-rc1 或更高**（验收门槛）。能打印出版本号就跳过本节。如果提示 `moon: command not found` / `'moon' 不是内部或外部命令`，说明 MoonBit 没装或没进 PATH：
+`moonc` 版本要求 **v1.0.0-rc3 或更高**（验收门槛）。能打印出版本号就跳过本节。如果提示 `moon: command not found` / `'moon' 不是内部或外部命令`，说明 MoonBit 没装或没进 PATH：
 
 - 安装地址：<https://www.moonbitlang.com/download/>
 - 装完**重新开一个终端**，再执行 `moon version --all`
 
-> 本项目在 `moon 0.1.20261126` + `moonc v1.0.0-rc1+3c0520448` 上验证通过，已高于 `v1.0.0-rc1`。语言版本与编译目标由 `moon.mod` 声明（`preferred_target = "wasm"`）；本库不引入任何第三方依赖，`moon` 不会下载任何包。
+> 本项目在 `moon 0.1.20261218 (6ec65ea)` + `moonc v1.0.0-rc3+59b6157b9 (2026-12-22)` 上完成检查、构建、测试、格式化与覆盖率验证，满足 `moonc >= v1.0.0-rc3`。语言版本与编译目标由 `moon.mod` 声明（`preferred_target = "wasm"`）；本库不引入任何第三方依赖，`moon` 不会下载任何包。若你的 `moonc` 更旧，请先升级工具链；CI 也会重新生成并校验 `*.generated.mbti`，避免 rc3 的头注释差异导致格式检查失败。
 
 ### 第 2 步：拿到代码
 
@@ -111,7 +111,7 @@ dir         # Windows cmd / PowerShell
 | Windows | 双击 `run_demo.bat`；或在 cmd 里执行 `run_demo.bat`，PowerShell 里执行 `.\run_demo.bat`（PowerShell 必须带 `.\` 前缀） |
 | Linux / macOS / Git Bash | `./run_demo.sh` |
 
-脚本会自动切到 UTF-8 代码页（`chcp 65001`），然后把 7 个场景（含 `--check` 调用前放行与拦停）+ 一轮测试全部跑完，不需要记长命令。
+脚本会自动切到 UTF-8 代码页（`chcp 65001`），然后把 8 个场景（含 `--check` 调用前放行与拦停、`--json` 机器可读输出）+ 一轮测试全部跑完，不需要记长命令。
 
 > Windows 脚本里的项目名用 `contract` / `feedback` 而不是「合同模板」/「客户回访」：`cmd.exe` 按系统代码页解析批处理文件，UTF-8 中文写在 `.bat` 里会直接破坏语法（报「此时不应有 …」）。报表正文仍是中文，因为那是 `moon` 打印的。中文项目名的等价命令见 `run_demo.sh` 和下面的示例。
 
@@ -127,7 +127,7 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 79, passed: 79, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 85, passed: 85, failed: 0.` 就说明代码和环境都正常。
 
 ---
 
@@ -171,7 +171,7 @@ usagecost 报表
 ## 三、完整用法
 
 ```
-moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv] [--no-color] [--check] [--version]
+moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比] [--csv | --json] [--no-color] [--check] [--version]
 ```
 
 ### 参数
@@ -183,6 +183,7 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 | 预算微元 | 否 | 整数。**1 元 = 1,000,000 微元**，`1000` 就是 0.001 元 |
 | `--warn 百分比` | 否 | 用到预算的百分之几开始预警，如 `--warn 80`；只接受 `0`–`100` 的整数，越界直接报错（退出码 3），不静默截断 |
 | `--csv` | 否 | 报表末尾追加 CSV 段，方便粘进 Excel |
+| `--json` | 否 | 只输出单行 JSON（以换行结尾），供脚本/看板解析；可与 `--check`、`--warn` 组合；不能与 `--csv` 同用；错误也输出 JSON，退出码不变 |
 | `--no-color` | 否 | 关掉横幅颜色，**重定向到文件时建议加** |
 | `--version` | 否 | 打印版本号与仓库地址后退出，不看报表 |
 | `--check` | 否 | 调用前预算检查：把每条记录当上限估算，`0` 放行 / `2` 拦停 / `3` 输入有误；需要同时给预算；不能与 `--csv` 同用 |
@@ -191,7 +192,7 @@ moon run cmd/main -- <用量记录> <单价表> [预算微元] [--warn 百分比
 
 > 数值约束：token 数、单价、预算都必须是非负整数，token 上限 1,000,000,000、单价上限 1,000,000 微元/千 token；超出上限、填了多余的位置参数或单价表对同一模型重复报价都会直接报错（退出码 3），不会被静默丢弃、选错价格或算成负数。金额与中间乘积全程用 Int64（单条大额不再有 2,147.48 元的 Int32 溢出上限）；累计金额另设上限 **9,223,372,036,854,775 微元（约 92.23 亿元）**，触顶同样报错而不是回绕成负数导致预算误放行。
 >
-> 参数与文本约束：不给任何参数会打印用法并返回 `0`；给了位置参数但不足两个（或 `--check` 缺用量/单价/预算）返回 `3`，不会再「打印用法却报成功」。日期、项目名、模型名必须非空，且不允许 C0/C1 控制字符、双向文本控制符、行分隔符或 BOM；错误信息和报表会把危险字符替换成 `?` 后输出。`--check` 与 `--csv` 互斥（报错退出码 `3`）。程序自己生成的预警/超支横幅颜色不属于用户输入，仍可用 `--no-color` 关闭。
+> 参数与文本约束：不给任何参数会打印用法并返回 `0`；给了位置参数但不足两个（或 `--check` 缺用量/单价/预算）返回 `3`，不会再「打印用法却报成功」。日期、项目名、模型名必须非空，且不允许 C0/C1 控制字符、双向文本控制符、行分隔符或 BOM；错误信息和报表会把危险字符替换成 `?` 后输出。`--check` 与 `--csv` 互斥，`--json` 与 `--csv` 也互斥（均报错退出码 `3`）；显式带 `--json` 但缺少必填位置参数时同样输出错误 JSON 并返回 `3`。程序自己生成的预警/超支横幅颜色不属于用户输入，仍可用 `--no-color` 关闭；`--json` 模式不输出横幅、CSV 或 ANSI 颜色。
 
 两个数值列的单位都是「**微元 / 千 token**」，数值等于「**元 / 百万 token × 1000**」。示例里的 `800 / 2700` 就是豆包 `doubao-seed-2.1-lite` 的官方价 0.80 元 / 2.70 元（每百万 token），人民币计价。
 
@@ -322,6 +323,66 @@ key,amount_micro,amount_yuan
 
 `key` 列会按 RFC 4180 转义：含逗号、双引号、换行时用双引号包住，内部双引号成对写；首个非空白/非控制字符是 `=` `+` `-` `@` 的项目名、或开头为制表符/回车/换行等控制符的字段，会在最前面补一个单引号（例如项目名 `=1+1` 写出为 `'=1+1`，` =1+1` 写出为 `' =1+1`），避免 Excel 打开时把它当公式执行。数值两列由整数格式化得到，不含用户文本。CLI 路径本身还会拒绝项目名中的控制字符，两层防护互不替代。`--check` 与本功能互斥，不会静默忽略 `--csv`。
 
+### JSON 输出（`--json`）
+
+`--json` 把同一次计算的结果输出为**恰好一行 JSON + 换行**，不打印标题、颜色或 CSV；退出码与文本模式完全一致（`0` 正常/放行、`1` 预警、`2` 超支/拦停、`3` 输入有误）。金额始终由整数微元计算：`*_micro` 是 Int64 整数，`*_yuan` 是固定 6 位小数的字符串，不经过浮点，也不会出现科学计数法。
+
+普通报表：
+
+```bash
+moon run cmd/main -- --json \
+  "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-05,客户回访,doubao-seed-2.1-lite,1500,600" \
+  "doubao-seed-2.1-lite,800,2700" 10000 --warn 80
+```
+
+```json
+{"schema_version":1,"mode":"report","records":2,"total_micro":5940,"total_yuan":"0.005940","by_project":[{"key":"合同模板","amount_micro":3120,"amount_yuan":"0.003120"},{"key":"客户回访","amount_micro":2820,"amount_yuan":"0.002820"}],"by_model":[{"key":"doubao-seed-2.1-lite","amount_micro":5940,"amount_yuan":"0.005940"}],"budget":{"limit_micro":10000,"limit_yuan":"0.010000","verdict":"normal","warn_percent":80,"used_percent":"59.4%"}}
+```
+
+字段说明（`schema_version` 当前为 `1`）：
+
+| 字段 | 说明 |
+|---|---|
+| `mode` | `"report"` 普通报表或 `"check"` 调用前检查 |
+| `records` | 用量记录条数 |
+| `total_micro` / `total_yuan` | 报表总花费，整数微元 / 定点字符串 |
+| `by_project` / `by_model` | 聚合数组，按 key 在用量记录中首次出现的顺序排列；元素为 `{key, amount_micro, amount_yuan}` |
+| `budget` | 未传预算为 `null`；否则为 `{limit_micro, limit_yuan, verdict, warn_percent, used_percent}`。`verdict` 是 `normal` / `warn` / `over`；预算为 0 时 `used_percent` 为 `null`，其余为一位小数的百分比字符串（如 `"59.4%"`） |
+
+调用前检查（把预算改成 `5000` 时 `--warn 80` 触发 `warning`；预算 `450` 时最坏花费恰好等于预算仍放行）：
+
+```bash
+moon run cmd/main -- --json --check \
+  "2026-12-05,合同模板,doubao-seed-2.1-lite,1000,500" \
+  "doubao-seed-2.1-lite,150,600" 450 --warn 100
+```
+
+```json
+{"schema_version":1,"mode":"check","records":1,"worst_micro":450,"worst_yuan":"0.000450","limit_micro":450,"limit_yuan":"0.000450","decision":"allow","delta_micro":0,"delta_yuan":"0.000000","warn_percent":100,"warning":true}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `mode` | 固定 `"check"` |
+| `records` | 参与最坏估算的记录数（含本次计划的调用） |
+| `worst_micro` / `worst_yuan` | 按上限估算的最坏花费 |
+| `limit_micro` / `limit_yuan` | 预算 |
+| `decision` | `"allow"`（退出码 0）或 `"block"`（退出码 2） |
+| `delta_micro` / `delta_yuan` | `limit - worst`；超支时为负数，例如 `-50` / `"-0.000050"` |
+| `warn_percent` / `warning` | 传入的预警线；是否达到预警线。超支时 `warning` 恒为 `false`（先判超支），预警仍放行 |
+
+错误也遵守同一外壳，正常错误退出码为 `3`：
+
+```json
+{"schema_version":1,"error":"--json 不支持与 --csv 同时使用；请分开选择输出格式"}
+```
+
+```json
+{"schema_version":1,"error":"需要 <用量记录> <单价表> [预算微元]"}
+```
+
+边界：`--json` 不能与 `--csv` 同时出现（任意顺序均报错）；`--version` 保持短路径，只打印文本版本与仓库地址；显式 `--json` 且未提供位置参数时输出缺参错误 JSON 并返回 `3`（完全无参数仍显示用法并返回 `0`）。JSON 字符串会转义引号、反斜杠与所有控制字符；报表/错误中来自用户的危险字符仍先按文本模式规则清理。脚本可直接 `json.loads(stdout)`，但控制流请以进程退出码为准。
+
 ---
 
 ## 四、怎么把真实账单变成参数
@@ -391,9 +452,9 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
 2. 解压，得到 `usagecost-main` 文件夹；
-3. 在这个文件夹里执行 `moon test`，看到 `79 passed` 就成功了。
+3. 在这个文件夹里执行 `moon test`，看到 `85 passed` 就成功了。
 
-命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。当前仓库的 ZIP 解压目录里 `moon test` 79/79 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。当前仓库的 ZIP 解压目录里 `moon test` 85/85 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
 
 **Q：中文变乱码，或者多行报表挤成一行。**
 
@@ -408,9 +469,9 @@ Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会�
 
 不在项目根目录。`cd` 到能看到 `moon.mod` 的那一层。注意两种拿代码方式的目录名不同：ZIP 解压是 `usagecost-main`，`git clone` 是 `usagecost`，`cd` 错就进不去。用 `ls` / `dir` 看到 `moon.mod` 才算对。
 
-**Q：把 `--warn 80` / `--csv` / `--no-color` / `--check` 写在 `--` 前面，报 `错误: 未知选项: --`。**
+**Q：把 `--warn 80` / `--csv` / `--json` / `--no-color` / `--check` 写在 `--` 前面，报 `错误: 未知选项: --`。**
 
-`moon run` 会把 `--` 之前的选项和后面那个 `--` 一起原样传给程序，程序按自己的参数规则把字面量 `--` 当成选项名，于是报 `未知选项: --` 并以退出码 3 结束。把 `--warn` / `--csv` / `--no-color` / `--check` 全部写到 `--` 后面即可（`moon run cmd/main -- <用量记录> <单价表> [预算] --warn 80`）。
+`moon run` 会把 `--` 之前的选项和后面那个 `--` 一起原样传给程序，程序按自己的参数规则把字面量 `--` 当成选项名，于是报 `未知选项: --` 并以退出码 3 结束。把 `--warn` / `--csv` / `--json` / `--no-color` / `--check` 全部写到 `--` 后面即可（`moon run cmd/main -- <用量记录> <单价表> [预算] --warn 80`）。
 
 **Q：`--check` 为什么还要我自己数输入 token？它不能自己数吗？**
 
@@ -477,7 +538,7 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 79 个测试全绿
+moon test                                                        # 85 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 ```
@@ -486,8 +547,8 @@ moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
 
 **测试与 CI 覆盖了什么**
 
-- **79 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 32 个、命令行白盒测试 47 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、上限估算向上取整、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案、`--check` 的放行 / 拦停 / 缺预算 / 预警只提示四种路径。`0.1.4` 另补了重复报价拒绝、标签控制符/双向控制符拒绝与终端清理、CSV 前导空白公式注入、累计金额上限（4611 条可通过、4612 条拒绝且报表与 `--check` 一致）、越界 `--warn`、`--check --csv` 互斥、单位置参数退出码 3、无参数退出码 0 与版本号同步测试。
-- **核心库行覆盖 100%**：`moon coverage analyze` 报告的 20 行未覆盖全部位于 `cmd/main/main.mbt`——`run` 的版本 / 检查 / 普通报表输出分支（10 行）、`main` 入口（3 行）、带颜色横幅的转义码分支（1 行），以及 6 条防御性兜底分支（两个错误处理函数的未知异常回落 2 行、`build_check` 的空用量 / 空单价 / 非整数预算 / 负预算 4 行）；`usagecost.mbt` 的解析、计价、上限估算、归集、判定、格式化与 `sanitize_terminal` 全部被测试走到。未覆盖的入口/兜底分支由最终 CLI 集成验证手动覆盖，CI 覆盖率报告仍是静态证据。
+- **85 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 32 个、命令行白盒测试 53 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、上限估算向上取整、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案、`--check` 的放行 / 拦停 / 缺预算 / 预警只提示四种路径。`0.1.4` 补了重复报价拒绝、标签控制符/双向控制符拒绝与终端清理、CSV 前导空白公式注入、累计金额上限（4611 条可通过、4612 条拒绝且报表与 `--check` 一致）、越界 `--warn`、`--check --csv` 互斥、单位置参数退出码 3、无参数退出码 0 与版本号同步测试。`0.1.5` 新增 6 个测试，逐字核对普通报表 JSON、无预算/零预算/预警/超支、JSON 引号/反斜杠/控制字符转义、错误外壳与危险字符清理、`--check` 的放行/预警/拦停及 `delta_micro` 正负零、`--json` 参数与 `--csv` 互斥。
+- **核心库行覆盖 100%**：rc3 工具链下 `moon coverage analyze` 报告 28 行未覆盖，全部位于 `cmd/main/main.mbt`，`usagecost.mbt` 零未覆盖。未覆盖的是 CLI 入口/参数分发与输出侧分支（版本、带/不带 JSON 的检查与报表打印、`main` 参数读取和退出）、带颜色横幅的一条转义分支，以及极端输入/未知异常兜底；这些分支由下面的 CLI 集成冒烟逐项手动验证，CI 覆盖率报告只打印汇总、不设门槛，不把静态行覆盖当作端到端测试。
 - **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / windows 两个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。GitHub 托管的 macOS arm64 公共 runner 容量紧张，曾多次在 0 个 step 执行前排队 15 分钟即被取消，导致整条 CI 误报红；`setup-moonbit` 只支持 macOS arm64，无法换 Intel 规避，因此不把 macOS 列为必过 CI，也不伪造其通过结果。工具运行时只依赖 wasm / js 目标与 Node（若跑 CLI），不使用系统 C 编译器；Linux/macOS/Git Bash 的手动运行方式仍见上文。
 
 ### 作为依赖库使用（最小示例）
@@ -548,6 +609,7 @@ test "最小样例：两行文本算出一笔花费并做预算判定" {
 - **数值有明确上限，超过就报错而不是溢出。** token 数、单价、预算都要求非负整数；单条 token 数上限 1,000,000,000、单价上限 1,000,000 微元/千 token（1000 元/千 token），超出直接报错（退出码 3）。金额与 `token × 单价` 的中间乘积全程 Int64，`0.1.2` 起 795,365 输出 token @2700 算出 `2.147485 元 (2147485 微元)`，不再像 `0.1.1` 那样因 Int32 溢出翻成负数；已用比例也在 Int64 内计算（2,268,000 微元 / 1 微元显示 `226800000.0%`）。`0.1.4` 起累计金额上限为 9,223,372,036,854,775 微元（约 92.23 亿元），超出返回错误而不是绕回；同一模型重复报价、标签含控制字符/双向控制符、`--check --csv`、越界 `--warn` 都会明确报错。人工填写的单价与 token 记录本身是否真实、完整，程序无法校验。
 - **逐条向下取整，小额记录会被算成 0。** 计算式是 `token × 单价 ÷ 1000` 的整数除法，输入与输出**各自整除一次、各自向下取整**，所以每条记录最多比精确值少近 2 微元（不是 1 微元）。**没有「最少算 1 微元」的保底**：例如输入、输出各 1 token，单价 999 微元/千 token，精确值 0.999 + 0.999 = 1.998 微元，工具记为 0 微元。这是刻意的：宁可少算也不虚报，总量上误差可忽略。
 - **CSV 只做字段转义，不是完整表格生成器。** `--csv` 只按项目聚合出三列（`key,amount_micro,amount_yuan`），文本列按 RFC 4180 转义并防公式注入；不包含按模型与总计，需要时请换项目名再跑一次或自己透视。
+- **JSON 是单文档输出，不是完整可观测性平台。** `--json` 固定输出一个 JSON 对象（`schema_version: 1`）并以换行结束，不分页、不流式、不读文件；错误只有 `error` 字符串而无机器错误码，控制流仍以退出码为准。`by_project` / `by_model` 保持首次出现顺序而非金额排序；`--version` 仍是文本；`--json` 与 `--csv` 互斥。输出不含调用时间戳、请求 ID 等日志字段。
 
 ---
 

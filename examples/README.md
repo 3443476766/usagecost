@@ -1,6 +1,6 @@
 # 示例
 
-本项目**不读取文件**，所以「示例数据」就是命令行里的那两段参数本身。下面六份可以直接复制粘贴运行。
+本项目**不读取文件**，所以「示例数据」就是命令行里的那两段参数本身。下面七份可以直接复制粘贴运行。
 
 在项目根目录执行。
 
@@ -201,6 +201,23 @@ fi
 ```
 
 两个边界：工具不自带分词器，`input_tokens` 要你用对应模型的分词器或厂商的 token 计数接口事先拿到；`max_tokens` 填得偏大只会让估算更保守。这是「只多算不少算」的上限，真实花费仍以调用后接口返回的 `usage` 为准。达到 `--warn` 预警线时只提示、仍放行（退出码 0）。
+
+## 场景 7：给脚本或看板读的 JSON（`--json`）
+
+同一份两项目用量加预算 `10000`、预警线 `50%`，只在末尾加 `--json`，stdout 就只有一行，可直接交给 `jq`、Python `json.loads` 或看板日志管道：
+
+```bash
+moon run cmd/main -- \
+  "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026-12-05,客户回访,doubao-seed-2.1-lite,1500,600" \
+  "doubao-seed-2.1-lite,800,2700" \
+  10000 --warn 50 --json
+```
+
+```json
+{"schema_version":1,"mode":"report","records":2,"total_micro":5940,"total_yuan":"0.005940","by_project":[{"key":"合同模板","amount_micro":3120,"amount_yuan":"0.003120"},{"key":"客户回访","amount_micro":2820,"amount_yuan":"0.002820"}],"by_model":[{"key":"doubao-seed-2.1-lite","amount_micro":5940,"amount_yuan":"0.005940"}],"budget":{"limit_micro":10000,"limit_yuan":"0.010000","verdict":"warn","warn_percent":50,"used_percent":"59.4%"}}
+```
+
+退出码仍是 **1**（预警）；`budget.verdict` 同时给出 `warn`。把 `--json` 加在 `--check` 上则返回 `mode: "check"`、`decision: "allow" | "block"` 与 `worst_micro` / `delta_micro`；非法输入返回 `{"schema_version":1,"error":"..."}` 且退出码 3。完整字段见 [主 README 的 JSON 一节](../README.md#json-输出---json)。
 
 ## 输入不必逐字精确
 

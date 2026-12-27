@@ -80,6 +80,13 @@ echo [exit code] %ERRORLEVEL%
 echo.
 
 echo ==========================================================
+echo  Scenario 8 - machine-readable output (--json)
+echo ==========================================================
+moon run cmd/main -- "%USAGE%" "%PRICE%" 10000 --warn 50 --json
+echo [exit code] %ERRORLEVEL%
+echo.
+
+echo ==========================================================
 echo  Test suite
 echo ==========================================================
 moon test

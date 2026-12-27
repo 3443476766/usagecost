@@ -795,6 +795,151 @@ test "退出码：只给一条位置参数时返回 3，零参数仍显示用法
 }
 
 ///|
-test "版本：CLI 版本号已更新为 0.1.4" {
-  assert_eq(version, "0.1.4")
+test "版本：CLI 版本号已更新为 0.1.5" {
+  assert_eq(version, "0.1.5")
+}
+
+///|
+test "JSON 报表：普通预算逐字一致、单行、无终端颜色" {
+  let r = build_report_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("1000"),
+    80,
+  )
+  let want = "{\"schema_version\":1,\"mode\":\"report\",\"records\":1," +
+    "\"total_micro\":450,\"total_yuan\":\"0.000450\"," +
+    "\"by_project\":[{\"key\":\"alpha\",\"amount_micro\":450,\"amount_yuan\":\"0.000450\"}]," +
+    "\"by_model\":[{\"key\":\"model-a\",\"amount_micro\":450,\"amount_yuan\":\"0.000450\"}]," +
+    "\"budget\":{\"limit_micro\":1000,\"limit_yuan\":\"0.001000\",\"verdict\":\"normal\"," +
+    "\"warn_percent\":80,\"used_percent\":\"45.0%\"}}"
+  assert_eq(r.code, 0)
+  assert_eq(r.text, want)
+  assert_false(r.text.contains("\n"))
+  assert_false(r.text.contains("\u{1b}"))
+}
+
+///|
+test "JSON 报表：无预算为 null，0 预算不计占比，预警/超支退出码保持原语义" {
+  let none = build_report_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    None,
+    0,
+  )
+  assert_eq(none.code, 0)
+  assert_true(none.text.contains("\"budget\":null"))
+  let zero = build_report_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("0"),
+    80,
+  )
+  assert_eq(zero.code, 2)
+  assert_true(
+    zero.text.contains(
+      "\"verdict\":\"over\",\"warn_percent\":80,\"used_percent\":null",
+    ),
+  )
+  let warn = build_report_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("500"),
+    80,
+  )
+  assert_eq(warn.code, 1)
+  assert_true(warn.text.contains("\"verdict\":\"warn\""))
+  assert_true(warn.text.contains("\"used_percent\":\"90.0%\""))
+}
+
+///|
+test "JSON 转义：引号、反斜杠、常用控制符与其余控制字符均为合法转义" {
+  let raw = "a\"b\\c\n\t\r\u{8}\u{c}\u{1}\u{1f}"
+  let want = "a\\\"b\\\\c\\n\\t\\r\\b\\f\\u0001\\u001f"
+  assert_eq(json_escape(raw), want)
+  let json = error_report("bad \"x\"\n", true)
+  assert_eq(json.code, 3)
+  assert_true(json.text.contains("\"error\":\"bad \\\"x\\\"?\""))
+}
+
+///|
+test "JSON 错误：适配层保持退出码 3，且清理控制符后仍可安全嵌入" {
+  let bad = report_or_error_mode(
+    "\u{1b}[31m",
+    "model-a,150,600",
+    None,
+    0,
+    false,
+    false,
+    true,
+  )
+  assert_eq(bad.code, 3)
+  assert_false(bad.text.contains("\u{1b}"))
+  assert_true(bad.text.contains("\"error\":\""))
+  assert_true(bad.text.has_suffix("}"))
+  assert_false(bad.text.contains("\n"))
+  let missing = check_or_error_mode("u", "m,1,2", Some(""), 0, true)
+  assert_eq(missing.code, 3)
+  assert_true(missing.text.contains("预算必须是整数微元"))
+  assert_false(missing.text.contains("结论"))
+}
+
+///|
+test "JSON 检查：放行、预警、拦停及 delta 正负零" {
+  let allow = build_check_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("1000"),
+    50,
+  )
+  assert_eq(allow.code, 0)
+  assert_false(allow.text.contains("\n"))
+  assert_true(
+    allow.text.contains(
+      "\"mode\":\"check\",\"records\":1,\"worst_micro\":450,\"worst_yuan\":\"0.000450\"," +
+      "\"limit_micro\":1000,\"limit_yuan\":\"0.001000\",\"decision\":\"allow\"," +
+      "\"delta_micro\":550,\"delta_yuan\":\"0.000550\",\"warn_percent\":50,\"warning\":false",
+    ),
+  )
+  let warn = build_check_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("450"),
+    100,
+  )
+  assert_eq(warn.code, 0)
+  assert_true(warn.text.contains("\"delta_micro\":0"))
+  assert_true(warn.text.contains("\"warning\":true"))
+  let block = build_check_json(
+    "2026-12-01,alpha,model-a,1000,500",
+    "model-a,150,600",
+    Some("400"),
+    80,
+  )
+  assert_eq(block.code, 2)
+  assert_true(block.text.contains("\"decision\":\"block\""))
+  assert_true(block.text.contains("\"delta_micro\":-50"))
+  assert_true(block.text.contains("\"delta_yuan\":\"-0.000050\""))
+  assert_true(block.text.contains("\"warning\":false"))
+}
+
+///|
+test "参数解析：--json 开关、互斥校验与旧选项不冲突" {
+  let cfg = parse_args(["usagecost", "u", "p", "--json"])
+  assert_true(cfg.json)
+  assert_false(cfg.with_csv)
+  let normal = parse_args(["usagecost", "u", "p"])
+  assert_false(normal.json)
+  for
+    args in [
+      ["usagecost", "--json", "--csv", "u", "p"],
+      ["usagecost", "--csv", "--json", "u", "p"],
+    ] {
+    let msg = parse_error_msg(args)
+    assert_true(msg.contains("--json 不支持与 --csv 同时使用"))
+  }
+  let version_first = parse_args(["usagecost", "--version", "--json", "--csv"])
+  assert_true(version_first.show_version)
+  let plain_missing = parse_args(["usagecost", "--json"])
+  assert_eq(run(plain_missing), 3)
 }

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "3443476766/usagecost/cmd/main"
 
 // Values
@@ -6,9 +6,15 @@ package "3443476766/usagecost/cmd/main"
 // Errors
 
 // Types and methods
+type BudgetInfo
+
+type CheckData
+
 type Config
 
 type Report
+
+type ReportData
 
 // Type aliases
 

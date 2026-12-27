@@ -56,5 +56,10 @@ moon run cmd/main -- --check "$USAGE;2026-12-06,合同模板,doubao-seed-2.1-lit
 echo "[退出码] $?"
 echo
 
+bar; echo " 场景 8 - 机器可读输出 --json（脚本/看板用）"; bar
+moon run cmd/main -- "$USAGE" "$PRICE" 10000 --warn 50 --json
+echo "[退出码] $?"
+echo
+
 bar; echo " 测试"; bar
 moon test
