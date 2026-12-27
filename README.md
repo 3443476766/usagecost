@@ -141,7 +141,7 @@ bash scripts/build-web.sh                 # moon build --target wasm-gc --releas
 python -m http.server -d web 8000         # 打开 http://127.0.0.1:8000/
 ```
 
-页面是零依赖静态文件（`web/index.html`、`styles.css`、`app.js` + 构建出的 `usagecost.wasm`），所有输入只在当前页面内存中处理。预置「正常 / 预警 / 超支 / 检查·放行 / 检查·拦停」五组示例，支持粘贴输入、预算进度、按项目/模型归集表和复制与 CLI 同口径的 JSON。`web/usagecost.wasm` 是构建产物、不提交入库；线上由 GitHub Pages 工作流每次从源码重建。
+页面是零依赖静态文件（`web/index.html`、`styles.css`、`app.js` + 构建出的 `usagecost.wasm`），所有输入只在当前页面内存中处理。预置「正常 / 预警 / 超支 / 检查·放行 / 检查·拦停」五组示例，支持粘贴输入、预算进度、按项目/模型归集表和复制与 CLI 同口径的 JSON。`web/usagecost.wasm` 是构建产物、不提交到 main；线上由 GitHub Pages 工作流每次从源码重建并发布到 `gh-pages` 分支。
 
 ---
 

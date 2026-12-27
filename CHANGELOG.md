@@ -10,7 +10,7 @@
 - **`cmd/web` WASM 桥接**：MoonBit 编译到 `wasm-gc`，以数值 ABI 导出 `usagecost_reset`、`usagecost_push_char`、`usagecost_run`、`usagecost_get_len`、`usagecost_get_byte`；返回与 CLI 同口径的单行 JSON，错误同样结构化返回。
 - **性质测试**（`usagecost_proptest_test.mbt`）：固定种子 LCG 生成数百组样本，验证上限估算不低于精确值且误差不超过 2 微元、归集金额守恒并保持首次出现顺序、预算判定互斥、终端净化幂等且无控制字符；不引第三方属性测试依赖。
 - **工程文档**：`docs/ARCHITECTURE.md` 说明模块边界、数据流与 ABI；本变更日志；浏览器演示截图。
-- **自动部署**：`.github/workflows/pages.yml` 在 main 更新或手动触发时重建 wasm-gc、校验 JS 语法并部署到 GitHub Pages；`scripts/build-web.sh` 统一本地与 CI 的构建方式。
+- **自动部署**：`.github/workflows/pages.yml` 在 main 更新或手动触发时重建 wasm-gc、校验 JS 语法并执行真实 WASM 冒烟，再把静态站点发布到由 GitHub Pages 托管的 `gh-pages` 分支；`scripts/build-web.sh` 统一本地与 CI 的构建方式。
 - **可复现的发布/安装测试口径**：常规测试增加至 92 个；CI 额外构建 wasm-gc 与浏览器演示产物，并用 `scripts/smoke-web.mjs` 对真实 WASM 做 7 项集成冒烟。
 
 ### Changed

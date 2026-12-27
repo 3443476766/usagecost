@@ -109,7 +109,7 @@ python -m http.server -d web 8000
 | 工作流/命令 | 内容 |
 |---|---|
 | `.github/workflows/stable_check.yml` | ubuntu-latest / windows-latest：`moon check --deny-warn`、构建 wasm 与 js、构建 wasm-gc 演示（`scripts/build-web.sh` + `node --check web/app.js` + `node scripts/smoke-web.mjs`）、`moon fmt` 后 diff 必须为空、测试 wasm/js/release、覆盖率仅报告。 |
-| `.github/workflows/pages.yml` | push main 或手动触发：安装 MoonBit → 重建 wasm-gc 与前端自检 → 配置/上传 `web/` → 部署 GitHub Pages。 |
+| `.github/workflows/pages.yml` | push main 或手动触发：安装 MoonBit → 重建 wasm-gc、执行 JS 语法检查与 WASM 冒烟 → 把 `web/`（含生成的 wasm 与 `.nojekyll`）发布到 `gh-pages` 分支，由 GitHub Pages 自动上线。只授予 `contents: write`；`GITHUB_TOKEN` 不用于创建 Pages 站点。 |
 | `moon test` | 共 92 个离线测试：根库黑盒 32、性质测试 4、CLI 白盒 53、WASM 桥 3。固定种子 LCG 让随机化测试可重复，失败样本可复现。 |
 | `node scripts/smoke-web.mjs` | 对真实 wasm-gc 产物做 7 项集成冒烟：导出 ABI、报表 normal/warn/over、检查 allow/block、结构化错误、非法阈值与 reset。CI 的 Linux / Windows 任务都会在构建后执行。 |
 | `moon coverage analyze` | 根库 `usagecost.mbt` 零未覆盖；CLI 入口/终端输出侧与桥接的防御性分支保留为未覆盖行，报告只供趋势参考、不作硬门禁。 |

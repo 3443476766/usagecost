@@ -2,7 +2,9 @@
 # Copyright 2026 3443476766
 #
 # Deploy the zero-dependency browser demo to GitHub Pages.
-# The wasm-gc artifact is always rebuilt from source here; it is not committed.
+# The wasm-gc artifact is always rebuilt from source here; it is not committed to main.
+# GitHub Pages publishes from the generated gh-pages branch. The built wasm must be
+# force-added there because main/.gitignore deliberately excludes it.
 
 name: pages
 
@@ -13,9 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -24,9 +24,6 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -41,16 +38,19 @@ jobs:
           node scripts/smoke-web.mjs
           test -s web/usagecost.wasm
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./web
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      # actions/checkout persists the job token for origin, so a normal force-push
+      # publishes the freshly built site without a third-party deploy action.
+      - name: Publish built demo to gh-pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan gh-pages
+          git rm -rf --cached .
+          # The Pages source is the root of gh-pages, so flatten the four static files.
+          cp web/index.html web/styles.css web/app.js web/usagecost.wasm .
+          touch .nojekyll
+          git add -f .nojekyll index.html styles.css app.js usagecost.wasm
+          git commit -m "deploy: usagecost ${GITHUB_SHA::12} browser demo"
+          git push --force origin HEAD:refs/heads/gh-pages
