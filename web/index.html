@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="usagecost：完全离线的 LLM token 用量成本核算器。按项目与模型归集成本，支持预算预警和调用前最坏情况检查。">
+  <meta name="theme-color" content="#12263a">
+  <title>usagecost · LLM 用量成本核算</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="brand-row">
+        <span class="logo" aria-hidden="true">¥</span>
+        <span class="brand">usagecost</span>
+        <span class="badge"><span class="badge-dot" aria-hidden="true"></span>WASM · 100% 本地计算</span>
+      </div>
+      <h1>把 token 账单算清楚，<span>在超支之前。</span></h1>
+      <p class="lead">粘贴用量记录与单价表，立即得到按项目、按模型归集的成本，以及预算预警或调用前的最坏情况判定。数据只在当前浏览器里计算，不上传、不联网。</p>
+      <ul class="hero-points" aria-label="核心特性">
+        <li>整数微元，逐条精确</li>
+        <li>预算预警与拦停</li>
+        <li>零依赖 · 可离线运行</li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="main" class="shell">
+    <section class="panel input-panel" aria-labelledby="inputs-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">01 / 输入</p>
+          <h2 id="inputs-title">用量与价目表</h2>
+        </div>
+        <div class="presets" role="group" aria-label="加载示例场景">
+          <span class="presets-label">示例</span>
+          <button type="button" class="chip" data-preset="normal" aria-pressed="true">正常</button>
+          <button type="button" class="chip" data-preset="warn" aria-pressed="false">预警</button>
+          <button type="button" class="chip" data-preset="over" aria-pressed="false">超支</button>
+          <button type="button" class="chip" data-preset="allow" aria-pressed="false">检查·放行</button>
+          <button type="button" class="chip" data-preset="block" aria-pressed="false">检查·拦停</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <label class="field field-usage" for="usage">
+          <span class="field-title">用量记录 <small>每行一条，或用 ; 分隔</small></span>
+          <textarea id="usage" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="date,project,model,input_tokens,output_tokens"></textarea>
+          <span class="field-hint">格式：日期, 项目, 模型, 输入 token, 输出 token</span>
+        </label>
+
+        <label class="field field-price" for="price">
+          <span class="field-title">单价表 <small>微元 / 千 token</small></span>
+          <textarea id="price" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="model,input_micro_per_ktoken,output_micro_per_ktoken"></textarea>
+          <span class="field-hint">格式：模型, 输入单价, 输出单价（1 元 = 1,000,000 微元）</span>
+        </label>
+      </div>
+
+      <div class="options" role="group" aria-label="预算选项">
+        <label class="option" for="budget">
+          <span class="option-label">预算（元） <small>可选</small></span>
+          <span class="input-wrap"><span class="prefix" aria-hidden="true">¥</span><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="例如 1.00"></span>
+        </label>
+        <label class="option option-warn" for="warn">
+          <span class="option-label">预警线</span>
+          <span class="input-wrap input-wrap-suffix"><input id="warn" type="number" inputmode="numeric" min="0" max="100" step="1" value="80"><span class="suffix" aria-hidden="true">%</span></span>
+        </label>
+        <label class="check-toggle" for="check">
+          <input id="check" type="checkbox">
+          <span class="toggle-ui" aria-hidden="true"></span>
+          <span class="toggle-copy"><strong>调用前检查</strong><small>按最坏情况估算，决定是否放行</small></span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="run" type="button" class="btn btn-primary" disabled>正在载入计算内核…</button>
+        <button id="copy" type="button" class="btn btn-ghost" disabled>复制 JSON</button>
+        <span id="compute-state" class="compute-state" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="panel result-panel" aria-labelledby="results-title">
+      <div class="panel-head result-head">
+        <div>
+          <p class="eyebrow">02 / 结果</p>
+          <h2 id="results-title">核算结果 <span id="result-mode" class="mode-tag"></span></h2>
+        </div>
+        <span id="status-pill" class="status-pill" hidden><span class="status-dot" aria-hidden="true"></span><span id="status-text"></span></span>
+      </div>
+
+      <div id="error-box" class="error-box" role="alert" hidden></div>
+
+      <div id="results-body" hidden>
+        <div id="report-summary">
+          <div class="cards">
+            <article class="card card-total">
+              <p class="card-label">总花费</p>
+              <p class="card-value" id="total-yuan">¥0.000000</p>
+              <p class="card-note" id="total-micro"></p>
+            </article>
+            <article class="card" id="budget-card" data-tone="normal">
+              <div class="card-top"><p class="card-label">预算状态</p><span id="budget-verdict" class="mini-badge">—</span></div>
+              <p class="card-value card-value-small" id="budget-used">—</p>
+              <div class="progress" id="budget-progress" role="progressbar" aria-label="预算已用比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="budget-fill"></span></div>
+              <p class="card-note" id="budget-detail"></p>
+            </article>
+            <article class="card">
+              <p class="card-label">记录数</p>
+              <p class="card-value card-value-small" id="report-records">0</p>
+              <p class="card-note" id="report-groups"></p>
+            </article>
+          </div>
+
+          <div class="breakdown-grid">
+            <article class="breakdown">
+              <h3>按项目归集 <small>首次出现顺序</small></h3>
+              <div class="table-scroll">
+                <table>
+                  <caption class="sr-only">按项目归集的成本</caption>
+                  <thead><tr><th scope="col">项目</th><th scope="col" class="num">金额（元）</th><th scope="col">占比</th></tr></thead>
+                  <tbody id="project-rows"></tbody>
+                </table>
+              </div>
+            </article>
+            <article class="breakdown">
+              <h3>按模型归集 <small>首次出现顺序</small></h3>
+              <div class="table-scroll">
+                <table>
+                  <caption class="sr-only">按模型归集的成本</caption>
+                  <thead><tr><th scope="col">模型</th><th scope="col" class="num">金额（元）</th><th scope="col">占比</th></tr></thead>
+                  <tbody id="model-rows"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div id="check-summary" hidden>
+          <div class="cards">
+            <article class="card card-total">
+              <p class="card-label">最坏花费（上限估算）</p>
+              <p class="card-value" id="worst-yuan">¥0.000000</p>
+              <p class="card-note" id="worst-micro"></p>
+            </article>
+            <article class="card" id="decision-card" data-tone="normal">
+              <div class="card-top"><p class="card-label">调用判定</p><span id="decision-badge" class="mini-badge">—</span></div>
+              <p class="card-value card-value-small" id="decision-title">—</p>
+              <p class="card-note" id="decision-detail"></p>
+            </article>
+            <article class="card" id="check-budget-card" data-tone="normal">
+              <p class="card-label">预算占用（最坏情况）</p>
+              <p class="card-value card-value-small" id="check-budget-yuan">—</p>
+              <div class="progress" id="check-progress" role="progressbar" aria-label="最坏花费占预算比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="check-fill"></span></div>
+              <p class="card-note" id="check-warning"></p>
+            </article>
+          </div>
+          <div class="callout">
+            <span class="callout-icon" aria-hidden="true">i</span>
+            <p><strong>为什么要做调用前检查？</strong> 每条记录都按输入、输出分别向上取整估算，因此最坏花费不会低于实际值。本次待发起的调用请追加一条记录：<code>input_tokens</code> 填 tokenizer 计数，<code>output_tokens</code> 填 API 的 <code>max_tokens</code> 上限。判定为“拦停”时，最坏情况会超预算，脚本此时不要发起调用。</p>
+          </div>
+        </div>
+
+        <details class="raw">
+          <summary>原始 JSON <span>与 CLI 的 <code>--json</code> 输出同口径</span></summary>
+          <pre id="json-output" tabindex="0"></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>usagecost · 离线计算 · Apache-2.0 · 与 CLI 共用同一套 MoonBit 核算内核</p>
+    <p class="footer-sub">本页不含统计脚本、外部字体或 CDN 请求。需要本地打开时，可在仓库根目录运行 <code>python -m http.server -d web 8000</code>。</p>
+  </footer>
+
+  <noscript><div class="noscript">此演示页需要启用 JavaScript 才能加载本地 WebAssembly 计算内核。</div></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -2,12 +2,15 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![check](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml/badge.svg)](https://github.com/3443476766/usagecost/actions/workflows/stable_check.yml)
+[![pages](https://github.com/3443476766/usagecost/actions/workflows/pages.yml/badge.svg)](https://3443476766.github.io/usagecost/)
 
 给大模型调用记账的小工具：把 token 用量记录按外置价格表算成钱，按项目 / 模型归集，给出预算三态判定（正常 / 预警 / 超支）；还能在调用前按 `max_tokens` 上限做最坏估算，超出预算就拦停（`--check`）。需要接入脚本或看板时，加 `--json` 获取稳定的单行机器可读输出。
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
-**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`）。最新公开版 **`0.1.5`** 新增 `--json`：普通报表、`--check` 与错误均可输出单行 JSON，金额同时给整数微元与定点小数字符串，退出码语义不变；`0.1.4` 加固了重复报价、标签控制字符/双向控制符、终端清理、累计金额溢出、`--check --csv` 互斥与越界 `--warn`；`0.1.3` 新增 `--check` 调用前预算检查；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出。`moon add 3443476766/usagecost` 会取到最新发布版。
+**在线试用浏览器演示**：<https://3443476766.github.io/usagecost/> —— 不用安装工具链，打开即可输入用量与单价，实时看到成本、预算预警和调用前判定。计算由仓库里的 MoonBit 编译为 wasm-gc，在你的浏览器本地完成，不上传数据、不依赖 CDN。
+
+**已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`）。最新公开版 **`0.1.6`** 新增零依赖浏览器演示、可复用的 `cmd/web` WASM 桥接、4 个确定性性质测试，并把 CLI 按参数 / 报表 / 渲染 / 入口拆分；`0.1.5` 新增 `--json`：普通报表、`--check` 与错误均可输出单行 JSON，金额同时给整数微元与定点小数字符串，退出码语义不变；`0.1.4` 加固了重复报价、标签控制字符/双向控制符、终端清理、累计金额溢出、`--check --csv` 互斥与越界 `--warn`；`0.1.3` 新增 `--check` 调用前预算检查；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出。`moon add 3443476766/usagecost` 会取到最新发布版。
 
 **它不联网、不要 API Key、不调用任何模型接口。** 默认编译到 wasm 目标，所以**不需要 C 编译器**；只有改走 native 后端时才要求宿主机有 `cc` / `gcc` / `clang`。
 
@@ -127,7 +130,18 @@ moon run cmd/main -- "2026-12-05,合同模板,doubao-seed-2.1-lite,1200,800;2026
 moon test
 ```
 
-看到 `Total tests: 85, passed: 85, failed: 0.` 就说明代码和环境都正常。
+看到 `Total tests: 92, passed: 92, failed: 0.` 就说明代码和环境都正常。
+
+**方式 D：浏览器演示（WASM，本地计算）**
+
+在线版直接打开 <https://3443476766.github.io/usagecost/>。想在本地运行，在仓库根目录执行：
+
+```bash
+bash scripts/build-web.sh                 # moon build --target wasm-gc --release，并复制产物到 web/usagecost.wasm
+python -m http.server -d web 8000         # 打开 http://127.0.0.1:8000/
+```
+
+页面是零依赖静态文件（`web/index.html`、`styles.css`、`app.js` + 构建出的 `usagecost.wasm`），所有输入只在当前页面内存中处理。预置「正常 / 预警 / 超支 / 检查·放行 / 检查·拦停」五组示例，支持粘贴输入、预算进度、按项目/模型归集表和复制与 CLI 同口径的 JSON。`web/usagecost.wasm` 是构建产物、不提交入库；线上由 GitHub Pages 工作流每次从源码重建。
 
 ---
 
@@ -452,9 +466,9 @@ moon run cmd/main -- "$USAGE" "$PRICE" --csv
 
 1. 浏览器打开 <https://github.com/3443476766/usagecost> → 点绿色 `Code` → `Download ZIP`；
 2. 解压，得到 `usagecost-main` 文件夹；
-3. 在这个文件夹里执行 `moon test`，看到 `85 passed` 就成功了。
+3. 在这个文件夹里执行 `moon test`，看到 `92 passed` 就成功了。
 
-命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。当前仓库的 ZIP 解压目录里 `moon test` 85/85 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
+命令行版：`curl -L -o usagecost.zip https://codeload.github.com/3443476766/usagecost/zip/refs/heads/main && unzip usagecost.zip && cd usagecost-main`。当前仓库的 ZIP 解压目录里 `moon test` 92/92 通过，报表输出与 README 一致。ZIP 里已经包含 `LICENSE`、两份 README、全部源码和示例，没有任何东西需要额外下载。
 
 **Q：中文变乱码，或者多行报表挤成一行。**
 
@@ -511,25 +525,41 @@ Windows 控制台默认 GBK 解码，而 `moon` 输出 UTF-8，字节错位会�
 
 ```
 usagecost/
-├── moon.mod                  模块声明（名字、版本、许可）
+├── moon.mod                  模块声明（名字、版本、许可、描述）
 ├── moon.pkg                  根包依赖声明
 ├── usagecost.mbt             核心库：解析 / 计价 / 归集 / 判定 / 格式化
-├── usagecost_test.mbt        核心库黑盒测试
+├── usagecost_test.mbt        核心库黑盒测试（32）
+├── usagecost_proptest_test.mbt 确定性性质测试（4，无需第三方依赖）
 ├── cmd/
-│   └── main/
-│       ├── moon.pkg          命令行包依赖
-│       ├── main.mbt          命令行入口：参数解析、报表拼装、退出码
-│       └── main_wbtest.mbt   命令行白盒测试（逐字比对报表）
-├── examples/README.md        六组可直接复制的场景（一键脚本里跑的是七组）
+│   ├── main/                 命令行可执行包
+│   │   ├── args.mbt          用法文本、预算/参数解析
+│   │   ├── report.mbt        报表与调用前检查的数据构建（含 --json 分支）
+│   │   ├── render.mbt        文本 / JSON / CSV 渲染
+│   │   ├── main.mbt          run() 与 main() 入口
+│   │   └── main_wbtest.mbt   命令行白盒测试（53，逐字比对输出）
+│   └── web/                  wasm-gc 数值桥接（foreign_library，无 JS glue）
+│       ├── main.mbt          reset / push_char / run / get_len / get_byte
+│       └── main_wbtest.mbt   JSON 口径与错误路径测试（3）
+├── web/                      零依赖静态演示：index.html / styles.css / app.js
+├── scripts/build-web.sh      构建 wasm-gc 并生成 web/usagecost.wasm
+├── docs/
+│   ├── ARCHITECTURE.md       模块边界、数据流、WASM 接口与设计取舍
+│   └── assets/web-demo.png   浏览器演示截图
+├── CHANGELOG.md              按版本记录新增、修复与兼容性说明
+├── examples/README.md        可直接复制的命令行场景
 ├── run_demo.bat              Windows 一键演示（自动切 UTF-8）
 ├── run_demo.sh               Linux / macOS / Git Bash 一键演示
-├── .github/workflows/        CI：Linux 与 Windows 跑检查、构建、测试与覆盖率
+├── .github/workflows/
+│   ├── stable_check.yml      CI：Linux/Windows 检查、wasm/js/wasm-gc 构建、测试、覆盖率
+│   └── pages.yml             从源码重建 WASM 并部署静态站点到 GitHub Pages
 ├── .githooks/pre-commit      本地提交前检查
 ├── .gitattributes            行尾规则（文本 LF，批处理 CRLF）
 └── LICENSE                   Apache-2.0
 ```
 
-想只看核心逻辑，读 `usagecost.mbt`；想只看怎么用，读 `cmd/main/main.mbt` 里的 `print_usage`。
+想只看核心逻辑，读 `usagecost.mbt`；想只看怎么用，读 `cmd/main/args.mbt` 里的 `print_usage`；想看架构与数据流，读 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+
+![usagecost 浏览器演示：输入用量与单价，查看成本、预算进度和项目/模型归集](docs/assets/web-demo.png)
 
 ---
 
@@ -538,18 +568,26 @@ usagecost/
 三条命令，全程不联网、不要 Key、不用装额外东西：
 
 ```bash
-moon test                                                        # 85 个测试全绿
+moon test                                                        # 92 个测试全绿
 moon run cmd/main                                                # 打印用法
 moon run cmd/main -- "2026-12-01,a,m,1000,500" "m,150,600" 1000  # 打印报表
+```
+
+想验证浏览器演示同款的 WASM 产物（需要 Node.js 18+ 与本机 MoonBit 工具链）：
+
+```bash
+bash scripts/build-web.sh     # 重新编译 wasm-gc 并复制到 web/usagecost.wasm
+node scripts/smoke-web.mjs    # 对真实 WASM 跑 7 项集成冒烟
+python -m http.server -d web 8000   # 浏览器打开 http://127.0.0.1:8000/
 ```
 
 相同输入多次运行，输出**逐字一致**——报表文本本身就是断言对象，写在 `cmd/main/main_wbtest.mbt` 里。
 
 **测试与 CI 覆盖了什么**
 
-- **85 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 32 个、命令行白盒测试 53 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、上限估算向上取整、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案、`--check` 的放行 / 拦停 / 缺预算 / 预警只提示四种路径。`0.1.4` 补了重复报价拒绝、标签控制符/双向控制符拒绝与终端清理、CSV 前导空白公式注入、累计金额上限（4611 条可通过、4612 条拒绝且报表与 `--check` 一致）、越界 `--warn`、`--check --csv` 互斥、单位置参数退出码 3、无参数退出码 0 与版本号同步测试。`0.1.5` 新增 6 个测试，逐字核对普通报表 JSON、无预算/零预算/预警/超支、JSON 引号/反斜杠/控制字符转义、错误外壳与危险字符清理、`--check` 的放行/预警/拦停及 `delta_micro` 正负零、`--json` 参数与 `--csv` 互斥。
-- **核心库行覆盖 100%**：rc3 工具链下 `moon coverage analyze` 报告 28 行未覆盖，全部位于 `cmd/main/main.mbt`，`usagecost.mbt` 零未覆盖。未覆盖的是 CLI 入口/参数分发与输出侧分支（版本、带/不带 JSON 的检查与报表打印、`main` 参数读取和退出）、带颜色横幅的一条转义分支，以及极端输入/未知异常兜底；这些分支由下面的 CLI 集成冒烟逐项手动验证，CI 覆盖率报告只打印汇总、不设门槛，不把静态行覆盖当作端到端测试。
-- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / windows 两个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。GitHub 托管的 macOS arm64 公共 runner 容量紧张，曾多次在 0 个 step 执行前排队 15 分钟即被取消，导致整条 CI 误报红；`setup-moonbit` 只支持 macOS arm64，无法换 Intel 规避，因此不把 macOS 列为必过 CI，也不伪造其通过结果。工具运行时只依赖 wasm / js 目标与 Node（若跑 CLI），不使用系统 C 编译器；Linux/macOS/Git Bash 的手动运行方式仍见上文。
+- **92 个离线测试**（无需网络、无需密钥）：核心库黑盒测试 32 个、确定性性质测试 4 个、命令行白盒测试 53 个、WASM 桥接测试 3 个，覆盖解析、宽容输入、Int64 整数计价（含 795,365 token 大额不溢出）、上限估算向上取整、归集、预算三态与边界（正好等于预算、正好等于预警线、预算为 0、预警线 0/100）、已用比例（含极端比例不溢出）、逐条取整边界、CSV 转义与公式注入防护、负数/非整数/超上限拒绝、多余位置参数报错、参数解析与报错文案、`--check` 的放行 / 拦停 / 缺预算 / 预警只提示四种路径。`0.1.4` 补了重复报价拒绝、标签控制符/双向控制符拒绝与终端清理、CSV 前导空白公式注入、累计金额上限（4611 条可通过、4612 条拒绝且报表与 `--check` 一致）、越界 `--warn`、`--check --csv` 互斥、单位置参数退出码 3、无参数退出码 0 与版本号同步测试。`0.1.5` 新增 6 个测试，逐字核对普通报表 JSON 及转义、错误外壳与检查各分支。`0.1.6` 的性质测试用固定种子 LCG 生成数百组用例，验证上限估算与精确计价的误差界、归集金额守恒与首现顺序、预算判定互斥、终端清洗幂等；WASM 桥测试验证报表 JSON 与 CLI 口径逐字一致、预警放行及非法输入。
+- **核心库行覆盖 100%**：rc3 工具链下 `moon coverage analyze` 显示根库 `usagecost.mbt` 零未覆盖。当前报告总计 60 条未覆盖，分布在 CLI 拆分后的 `args.mbt` 1 条、`main.mbt` 19 条、`render.mbt` 2 条、`report.mbt` 6 条（主要是入口/终端输出版与防御性兜底），以及 `cmd/web/main.mbt` 的 32 条（浏览器桥测试只覆盖常用 JSON 分支，不追求逐行覆盖）。这些边界由 CLI 集成冒烟和浏览器交互检查补位；CI 覆盖率报告只打印汇总、不设门槛，不把静态行覆盖当作端到端测试。
+- **CI**（`.github/workflows/stable_check.yml`）在 ubuntu / windows 两个平台分别执行：`moon check --deny-warn` → `moon build --target wasm` → `moon build --target js` → `bash scripts/build-web.sh`（wasm-gc 演示产物）→ `node --check web/app.js` → `node scripts/smoke-web.mjs`（对真实 WASM 断言 7 项接口/报表/检查/错误路径）→ `moon fmt` 后 `git diff --exit-code`（防漏格式化）→ `moon test`（wasm / js / release 三轮）→ `moon coverage analyze`。另有 `.github/workflows/pages.yml` 在 main 更新或手动触发时重建 WASM、校验 JS 语法、执行同一份 WASM 冒烟并把 `web/` 发布到 GitHub Pages。GitHub 托管的 macOS arm64 公共 runner 容量不稳定，未列为必过 CI；Linux/macOS/Git Bash 手动运行方式仍见上文。
 
 ### 作为依赖库使用（最小示例）
 
@@ -609,6 +647,7 @@ test "最小样例：两行文本算出一笔花费并做预算判定" {
 - **数值有明确上限，超过就报错而不是溢出。** token 数、单价、预算都要求非负整数；单条 token 数上限 1,000,000,000、单价上限 1,000,000 微元/千 token（1000 元/千 token），超出直接报错（退出码 3）。金额与 `token × 单价` 的中间乘积全程 Int64，`0.1.2` 起 795,365 输出 token @2700 算出 `2.147485 元 (2147485 微元)`，不再像 `0.1.1` 那样因 Int32 溢出翻成负数；已用比例也在 Int64 内计算（2,268,000 微元 / 1 微元显示 `226800000.0%`）。`0.1.4` 起累计金额上限为 9,223,372,036,854,775 微元（约 92.23 亿元），超出返回错误而不是绕回；同一模型重复报价、标签含控制字符/双向控制符、`--check --csv`、越界 `--warn` 都会明确报错。人工填写的单价与 token 记录本身是否真实、完整，程序无法校验。
 - **逐条向下取整，小额记录会被算成 0。** 计算式是 `token × 单价 ÷ 1000` 的整数除法，输入与输出**各自整除一次、各自向下取整**，所以每条记录最多比精确值少近 2 微元（不是 1 微元）。**没有「最少算 1 微元」的保底**：例如输入、输出各 1 token，单价 999 微元/千 token，精确值 0.999 + 0.999 = 1.998 微元，工具记为 0 微元。这是刻意的：宁可少算也不虚报，总量上误差可忽略。
 - **CSV 只做字段转义，不是完整表格生成器。** `--csv` 只按项目聚合出三列（`key,amount_micro,amount_yuan`），文本列按 RFC 4180 转义并防公式注入；不包含按模型与总计，需要时请换项目名再跑一次或自己透视。
+- **浏览器演示是本地单页工具。** 不保存历史、不上传账单，刷新即回到示例；它复用核心库并复刻 CLI 的 JSON 口径，提供核算与 `--check` 判定，但不暴露 `--csv`、终端颜色等命令行专属选项。浏览器支持 WebAssembly 即可运行；CLI 与 mooncakes 库仍是无浏览器依赖的主交付。
 - **JSON 是单文档输出，不是完整可观测性平台。** `--json` 固定输出一个 JSON 对象（`schema_version: 1`）并以换行结束，不分页、不流式、不读文件；错误只有 `error` 字符串而无机器错误码，控制流仍以退出码为准。`by_project` / `by_model` 保持首次出现顺序而非金额排序；`--version` 仍是文本；`--json` 与 `--csv` 互斥。输出不含调用时间戳、请求 ID 等日志字段。
 
 ---

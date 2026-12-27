@@ -1,0 +1,21 @@
+// Generated file, DON'T EDIT IT
+package "3443476766/usagecost/cmd/web"
+
+// Values
+pub fn output_byte(Int32) -> Int32
+
+pub fn output_len() -> Int32
+
+pub fn push_char(Int32, Int32) -> Unit
+
+pub fn reset() -> Unit
+
+pub fn run(Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -11,7 +11,7 @@
 
 name = "3443476766/usagecost"
 
-version = "0.1.5"
+version = "0.1.6"
 
 readme = "README.mbt.md"
 
@@ -23,4 +23,4 @@ keywords = [ "llm", "token", "cost", "usage", "billing", "budget" ]
 
 preferred_target = "wasm"
 
-description = "LLM token usage cost accounting: price-book based costing, per-project attribution, and budget verdict, fully offline."
+description = "Offline LLM token cost accounting: price-book costing, per-project/model attribution, budget verdicts and preflight checks."

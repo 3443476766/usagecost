@@ -1,0 +1,9 @@
+import {
+  "3443476766/usagecost" @lib,
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
+}
+
+supported_targets = "wasm-gc+wasm+js"
+
+pkgtype(kind: "foreign_library")
