@@ -8,7 +8,7 @@
 
 **开源许可证：Apache License 2.0**，全文见仓库根目录 [`LICENSE`](LICENSE)；源码文件头也带 `SPDX-License-Identifier: Apache-2.0`。
 
-**在线试用浏览器演示**：<https://3443476766.github.io/usagecost/> —— 不用安装工具链，打开即可输入用量与单价，实时看到成本、预算预警和调用前判定。计算由仓库里的 MoonBit 编译为 wasm-gc，在你的浏览器本地完成，不上传数据、不依赖 CDN。
+**在线试用浏览器演示**：<https://3443476766.github.io/usagecost/> —— 不用安装工具链，打开即可输入用量与单价，实时看到成本、预算预警和调用前判定，并用一句大白话告诉你还剩多少、有没有超支、这次调用能不能发。计算由仓库里的 MoonBit 编译为 wasm-gc，在你的浏览器本地完成，不上传数据、不依赖 CDN。
 
 **已发布到 mooncakes.io**：<https://mooncakes.io/docs/3443476766/usagecost>（模块名 `3443476766/usagecost`）。最新公开版 **`0.1.6`** 新增零依赖浏览器演示、可复用的 `cmd/web` WASM 桥接、4 个确定性性质测试，并把 CLI 按参数 / 报表 / 渲染 / 入口拆分；`0.1.5` 新增 `--json`：普通报表、`--check` 与错误均可输出单行 JSON，金额同时给整数微元与定点小数字符串，退出码语义不变；`0.1.4` 加固了重复报价、标签控制字符/双向控制符、终端清理、累计金额溢出、`--check --csv` 互斥与越界 `--warn`；`0.1.3` 新增 `--check` 调用前预算检查；`0.1.2` 把金额与计价统一为 Int64，修复 795,365 输出 token 的 Int32 溢出，并给 CSV 加了 RFC 4180 转义和公式注入防护；`0.1.1` 修复了「已用比例」在极端预算下的溢出。`moon add 3443476766/usagecost` 会取到最新发布版。
 
@@ -141,7 +141,7 @@ bash scripts/build-web.sh                 # moon build --target wasm-gc --releas
 python -m http.server -d web 8000         # 打开 http://127.0.0.1:8000/
 ```
 
-页面是零依赖静态文件（`web/index.html`、`styles.css`、`app.js` + 构建出的 `usagecost.wasm`），所有输入只在当前页面内存中处理。预置「正常 / 预警 / 超支 / 检查·放行 / 检查·拦停」五组示例，支持粘贴输入、预算进度、按项目/模型归集表和复制与 CLI 同口径的 JSON。`web/usagecost.wasm` 是构建产物、不提交到 main；线上由 GitHub Pages 工作流每次从源码重建并发布到 `gh-pages` 分支。
+页面是零依赖静态文件（`web/index.html`、`styles.css`、`app.js` + 构建出的 `usagecost.wasm`），所有输入只在当前页面内存中处理。第一次打开可以先看右侧「三步看结果」，点预算充足、触发预警、已经超支、调用前·可放行、调用前·会拦停五组示例；数字格式有折叠说明，开启「调用前检查」后会明确标成最坏情况预测。结果顶部用一句大白话直接回答还剩多少钱、超支多少、最坏花费占预算多少、这次调用能不能发，下面再列按项目/模型汇总和与 CLI 同口径的 JSON；任意改动输入都会自动重算。`web/usagecost.wasm` 是构建产物、不提交到 main；线上由 GitHub Pages 工作流每次从源码重建并发布到 `gh-pages` 分支。
 
 ---
 

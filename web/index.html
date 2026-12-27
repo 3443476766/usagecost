@@ -13,18 +13,38 @@
 
   <header class="hero">
     <div class="hero-inner">
-      <div class="brand-row">
-        <span class="logo" aria-hidden="true">¥</span>
-        <span class="brand">usagecost</span>
-        <span class="badge"><span class="badge-dot" aria-hidden="true"></span>WASM · 100% 本地计算</span>
+      <div class="hero-copy">
+        <div class="brand-row">
+          <span class="logo" aria-hidden="true">¥</span>
+          <span class="brand">usagecost</span>
+          <span class="badge"><span class="badge-dot" aria-hidden="true"></span>WASM · 数据不出浏览器</span>
+        </div>
+        <h1>把 token 账单算清楚，<span>在超支之前。</span></h1>
+        <p class="lead">粘贴用量和单价，立刻看清三件事：<strong>花了多少、花在哪、预算还够不够。</strong>所有计算只在当前浏览器完成，不上传数据。</p>
+        <ul class="hero-points" aria-label="核心特性">
+          <li>整数微元，逐条精确</li>
+          <li>预算预警与拦停</li>
+          <li>零依赖 · 可离线运行</li>
+        </ul>
       </div>
-      <h1>把 token 账单算清楚，<span>在超支之前。</span></h1>
-      <p class="lead">粘贴用量记录与单价表，立即得到按项目、按模型归集的成本，以及预算预警或调用前的最坏情况判定。数据只在当前浏览器里计算，不上传、不联网。</p>
-      <ul class="hero-points" aria-label="核心特性">
-        <li>整数微元，逐条精确</li>
-        <li>预算预警与拦停</li>
-        <li>零依赖 · 可离线运行</li>
-      </ul>
+      <aside class="hero-guide" aria-labelledby="guide-title">
+        <p class="guide-kicker">第一次用？30 秒看懂</p>
+        <h2 id="guide-title">跟着 3 步看结果</h2>
+        <ol class="guide-steps">
+          <li>
+            <span class="guide-num" aria-hidden="true">1</span>
+            <div><strong>先点一个示例</strong><p>「预算充足 / 触发预警 / 已经超支」一键切换，马上看出区别。</p></div>
+          </li>
+          <li>
+            <span class="guide-num" aria-hidden="true">2</span>
+            <div><strong>换成你的数据</strong><p>填每次用了多少 token、每个模型多少钱；改完会自动重算。</p></div>
+          </li>
+          <li>
+            <span class="guide-num" aria-hidden="true">3</span>
+            <div><strong>先读一句话结论</strong><p>花了多少、还剩多少、下一次调用能不能发，直接写成大白话。</p></div>
+          </li>
+        </ol>
+      </aside>
     </div>
   </header>
 
@@ -35,49 +55,61 @@
           <p class="eyebrow">01 / 输入</p>
           <h2 id="inputs-title">用量与价目表</h2>
         </div>
-        <div class="presets" role="group" aria-label="加载示例场景">
-          <span class="presets-label">示例</span>
-          <button type="button" class="chip" data-preset="normal" aria-pressed="true">正常</button>
-          <button type="button" class="chip" data-preset="warn" aria-pressed="false">预警</button>
-          <button type="button" class="chip" data-preset="over" aria-pressed="false">超支</button>
-          <button type="button" class="chip" data-preset="allow" aria-pressed="false">检查·放行</button>
-          <button type="button" class="chip" data-preset="block" aria-pressed="false">检查·拦停</button>
+        <div class="preset-wrap">
+          <span class="presets-label">不会填？点个示例试试</span>
+          <div class="presets" role="group" aria-label="加载示例场景">
+            <button type="button" class="chip" data-preset="normal" aria-pressed="true">预算充足</button>
+            <button type="button" class="chip" data-preset="warn" aria-pressed="false">触发预警</button>
+            <button type="button" class="chip" data-preset="over" aria-pressed="false">已经超支</button>
+            <button type="button" class="chip" data-preset="allow" aria-pressed="false">调用前·可放行</button>
+            <button type="button" class="chip" data-preset="block" aria-pressed="false">调用前·会拦停</button>
+          </div>
         </div>
       </div>
+      <p class="section-lead">先用示例熟悉页面，再把文本框里的内容换成自己的账单。任意输入改动后都会自动重算。</p>
 
       <div class="form-grid">
         <label class="field field-usage" for="usage">
           <span class="field-title">用量记录 <small>每行一条，或用 ; 分隔</small></span>
           <textarea id="usage" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="date,project,model,input_tokens,output_tokens"></textarea>
-          <span class="field-hint">格式：日期, 项目, 模型, 输入 token, 输出 token</span>
+          <span class="field-hint">从左到右：日期、项目、模型、输入 token 数、输出 token 数。</span>
         </label>
 
         <label class="field field-price" for="price">
-          <span class="field-title">单价表 <small>微元 / 千 token</small></span>
+          <span class="field-title">单价表 <small>每行一个模型 · 微元 / 千 token</small></span>
           <textarea id="price" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="model,input_micro_per_ktoken,output_micro_per_ktoken"></textarea>
-          <span class="field-hint">格式：模型, 输入单价, 输出单价（1 元 = 1,000,000 微元）</span>
+          <span class="field-hint">从左到右：模型、输入单价、输出单价。1 元 = 1,000,000 微元。</span>
         </label>
       </div>
 
+      <details class="format-help">
+        <summary>数字看不懂？用示例对一遍</summary>
+        <div class="format-help-body">
+          <p><strong>用量记录</strong> <code>2026-12-01,合同审阅,assistant-pro,120000,18000</code><br>意思是：12 月 1 日，「合同审阅」项目使用 assistant-pro 模型，输入 120,000 token、输出 18,000 token。</p>
+          <p><strong>单价表</strong> <code>assistant-pro,800,2700</code><br>意思是：每 1,000 个输入 token 收 800 微元（0.0008 元），每 1,000 个输出 token 收 2,700 微元（0.0027 元）。如果报价单写的是「元 / 百万 token」，乘以 1,000 就是这里要填的数。</p>
+        </div>
+      </details>
+
       <div class="options" role="group" aria-label="预算选项">
         <label class="option" for="budget">
-          <span class="option-label">预算（元） <small>可选</small></span>
+          <span class="option-label">总预算（元） <small>可留空，只看花费</small></span>
           <span class="input-wrap"><span class="prefix" aria-hidden="true">¥</span><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="例如 1.00"></span>
         </label>
         <label class="option option-warn" for="warn">
-          <span class="option-label">预警线</span>
+          <span class="option-label">预警线 <small>达到就提醒</small></span>
           <span class="input-wrap input-wrap-suffix"><input id="warn" type="number" inputmode="numeric" min="0" max="100" step="1" value="80"><span class="suffix" aria-hidden="true">%</span></span>
         </label>
         <label class="check-toggle" for="check">
           <input id="check" type="checkbox">
           <span class="toggle-ui" aria-hidden="true"></span>
-          <span class="toggle-copy"><strong>调用前检查</strong><small>按最坏情况估算，决定是否放行</small></span>
+          <span class="toggle-copy"><strong>调用前检查 <span class="toggle-tag">最坏情况预测</span></strong><small>开启：预测下一次调用能否放行；关闭：只看已经花了多少。</small></span>
         </label>
       </div>
 
       <div class="actions">
         <button id="run" type="button" class="btn btn-primary" disabled>正在载入计算内核…</button>
         <button id="copy" type="button" class="btn btn-ghost" disabled>复制 JSON</button>
+        <a class="btn btn-link" href="#results-title">直接看结果 ↓</a>
         <span id="compute-state" class="compute-state" role="status" aria-live="polite"></span>
       </div>
     </section>
@@ -94,21 +126,30 @@
       <div id="error-box" class="error-box" role="alert" hidden></div>
 
       <div id="results-body" hidden>
+        <div id="insight" class="insight" data-tone="normal" role="status" aria-live="polite" aria-atomic="true">
+          <span id="insight-icon" class="insight-icon" aria-hidden="true">✓</span>
+          <div class="insight-copy">
+            <p id="insight-kicker" class="insight-kicker">一句话结论</p>
+            <h3 id="insight-title" class="insight-title"></h3>
+            <p id="insight-detail" class="insight-detail"></p>
+          </div>
+        </div>
+
         <div id="report-summary">
           <div class="cards">
             <article class="card card-total">
-              <p class="card-label">总花费</p>
+              <p class="card-label">这批用量实际花了</p>
               <p class="card-value" id="total-yuan">¥0.000000</p>
               <p class="card-note" id="total-micro"></p>
             </article>
             <article class="card" id="budget-card" data-tone="normal">
-              <div class="card-top"><p class="card-label">预算状态</p><span id="budget-verdict" class="mini-badge">—</span></div>
+              <div class="card-top"><p class="card-label">总预算用了多少</p><span id="budget-verdict" class="mini-badge">—</span></div>
               <p class="card-value card-value-small" id="budget-used">—</p>
               <div class="progress" id="budget-progress" role="progressbar" aria-label="预算已用比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="budget-fill"></span></div>
               <p class="card-note" id="budget-detail"></p>
             </article>
             <article class="card">
-              <p class="card-label">记录数</p>
+              <p class="card-label">算了几条记录</p>
               <p class="card-value card-value-small" id="report-records">0</p>
               <p class="card-note" id="report-groups"></p>
             </article>
@@ -116,7 +157,7 @@
 
           <div class="breakdown-grid">
             <article class="breakdown">
-              <h3>按项目归集 <small>首次出现顺序</small></h3>
+              <h3>钱花在哪些项目 <small>按首次出现顺序</small></h3>
               <div class="table-scroll">
                 <table>
                   <caption class="sr-only">按项目归集的成本</caption>
@@ -126,7 +167,7 @@
               </div>
             </article>
             <article class="breakdown">
-              <h3>按模型归集 <small>首次出现顺序</small></h3>
+              <h3>钱花在哪些模型 <small>按首次出现顺序</small></h3>
               <div class="table-scroll">
                 <table>
                   <caption class="sr-only">按模型归集的成本</caption>
@@ -141,18 +182,18 @@
         <div id="check-summary" hidden>
           <div class="cards">
             <article class="card card-total">
-              <p class="card-label">最坏花费（上限估算）</p>
+              <p class="card-label">最坏情况下，全部合计会花</p>
               <p class="card-value" id="worst-yuan">¥0.000000</p>
               <p class="card-note" id="worst-micro"></p>
             </article>
             <article class="card" id="decision-card" data-tone="normal">
-              <div class="card-top"><p class="card-label">调用判定</p><span id="decision-badge" class="mini-badge">—</span></div>
+              <div class="card-top"><p class="card-label">现在能不能发？</p><span id="decision-badge" class="mini-badge">—</span></div>
               <p class="card-value card-value-small" id="decision-title">—</p>
               <p class="card-note" id="decision-detail"></p>
             </article>
             <article class="card" id="check-budget-card" data-tone="normal">
-              <p class="card-label">预算占用（最坏情况）</p>
-              <p class="card-value card-value-small" id="check-budget-yuan">—</p>
+              <p class="card-label">最坏花费占预算</p>
+              <p class="card-value card-value-small" id="check-budget-percent">—</p>
               <div class="progress" id="check-progress" role="progressbar" aria-label="最坏花费占预算比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="check-fill"></span></div>
               <p class="card-note" id="check-warning"></p>
             </article>
@@ -164,7 +205,7 @@
         </div>
 
         <details class="raw">
-          <summary>原始 JSON <span>与 CLI 的 <code>--json</code> 输出同口径</span></summary>
+          <summary>给开发者的原始 JSON <span>与命令行 <code>--json</code> 输出完全一致，可复制接入程序</span></summary>
           <pre id="json-output" tabindex="0"></pre>
         </details>
       </div>

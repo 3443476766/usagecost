@@ -10,12 +10,13 @@ const decoder = new TextDecoder("utf-8");
 
 const els = Object.fromEntries([
   "usage", "price", "budget", "warn", "check", "run", "copy", "compute-state",
-  "result-mode", "status-pill", "status-text", "error-box", "results-body",
+  "result-mode", "status-pill", "status-text", "error-box", "results-body", "insight",
+  "insight-icon", "insight-kicker", "insight-title", "insight-detail",
   "report-summary", "check-summary", "total-yuan", "total-micro", "budget-card",
   "budget-verdict", "budget-used", "budget-progress", "budget-fill", "budget-detail",
   "report-records", "report-groups", "project-rows", "model-rows", "worst-yuan",
   "worst-micro", "decision-card", "decision-badge", "decision-title",
-  "decision-detail", "check-budget-card", "check-budget-yuan", "check-progress",
+  "decision-detail", "check-budget-card", "check-budget-percent", "check-progress",
   "check-fill", "check-warning", "json-output",
 ].map((id) => [id, document.getElementById(id)]));
 
@@ -126,6 +127,27 @@ function setProgress(progressEl, fillEl, percent) {
   progressEl.setAttribute("aria-valuenow", String(Math.round(clamped * 10) / 10));
 }
 
+// 金额输出是内核给的 6 位小数定点字符串；用 BigInt 做差额，避免极端账单丢微元。
+function exactMicro(yuan) {
+  const [whole, frac = ""] = yuan.split(".");
+  return BigInt(whole) * 1000000n + BigInt((frac + "000000").slice(0, 6));
+}
+
+function exactYuan(micro) {
+  const negative = micro < 0n;
+  const abs = negative ? -micro : micro;
+  const frac = (abs % 1000000n).toString().padStart(6, "0");
+  return `${negative ? "-" : ""}${abs / 1000000n}.${frac}`;
+}
+
+function setInsight(tone, icon, kicker, title, detail) {
+  els.insight.dataset.tone = tone;
+  els["insight-icon"].textContent = icon;
+  els["insight-kicker"].textContent = kicker;
+  els["insight-title"].textContent = title;
+  els["insight-detail"].textContent = detail;
+}
+
 function showError(message) {
   lastJson = "";
   els["results-body"].hidden = true;
@@ -193,13 +215,14 @@ function renderRows(tbody, rows, totalMicro) {
 function renderReport(data) {
   els["report-summary"].hidden = false;
   els["check-summary"].hidden = true;
-  els["result-mode"].textContent = "报表 · 精确计费";
+  els["result-mode"].textContent = "已发生账单 · 算实际花费";
 
   els["total-yuan"].textContent = `¥${data.total_yuan}`;
   els["total-micro"].textContent = `${data.total_micro} 微元 · ${data.records} 条记录`;
   els["report-records"].textContent = String(data.records);
   els["report-groups"].textContent = `${data.by_project.length} 个项目 · ${data.by_model.length} 个模型`;
 
+  const total = exactMicro(data.total_yuan);
   const budget = data.budget;
   if (!budget) {
     els["budget-card"].dataset.tone = "neutral";
@@ -207,11 +230,17 @@ function renderReport(data) {
     els["budget-used"].textContent = "—";
     els["budget-detail"].textContent = "未设置预算，仅核算成本。";
     setProgress(els["budget-progress"], els["budget-fill"], 0);
+    setInsight(
+      "info", "¥", "一句话结论 · 实际账单",
+      `这批用量共花 ¥${data.total_yuan}`,
+      `${data.records} 条记录已按单价算清。还没有填预算，所以只算花费，不判断是否超支。`,
+    );
     showStatus("已核算", "info");
   } else {
     const isOver = budget.verdict === "over";
     const isWarn = budget.verdict === "warn";
     const tone = isOver ? "over" : isWarn ? "warn" : "normal";
+    const remaining = exactMicro(budget.limit_yuan) - total;
     els["budget-card"].dataset.tone = tone;
     els["budget-verdict"].textContent = isOver ? "已超支" : isWarn ? "预警" : "预算内";
     const hasPercent = budget.used_percent !== null;
@@ -229,11 +258,42 @@ function renderReport(data) {
     }
     els["budget-detail"].textContent = detail;
 
-    if (isOver) {
+    if (budget.limit_micro === 0) {
+      if (total > 0n) {
+        setInsight(
+          "over", "×", "一句话结论 · 实际账单",
+          "已经超支，因为预算为 0",
+          `这批用量共花 ¥${data.total_yuan}，但预算为 ¥0.000000；任何花费都会超支，因此不计算预算占比。`,
+        );
+        showStatus("已超支", "over");
+      } else {
+        setInsight(
+          "info", "✓", "一句话结论 · 实际账单",
+          "没有花费，也没有超支",
+          "这批用量共花 ¥0.000000，预算为 ¥0.000000；预算为 0 时不计占比。",
+        );
+        showStatus(budget.verdict === "over" ? "已超支" : "已核算", budget.verdict === "over" ? "over" : "info");
+      }
+    } else if (isOver) {
+      setInsight(
+        "over", "×", "一句话结论 · 实际账单",
+        `已经超支 ¥${exactYuan(-remaining)}`,
+        `已花 ¥${data.total_yuan}，比预算 ¥${budget.limit_yuan} 多 ¥${exactYuan(-remaining)}；已用预算的 ${budget.used_percent}。`,
+      );
       showStatus("已超支", "over");
     } else if (isWarn) {
+      setInsight(
+        "warn", "!", "一句话结论 · 实际账单",
+        `快到预算上限了，还剩 ¥${exactYuan(remaining)}`,
+        `已花 ¥${data.total_yuan}，占预算 ¥${budget.limit_yuan} 的 ${budget.used_percent}；已达 ${budget.warn_percent}% 预警线，但还未超支。`,
+      );
       showStatus("达到预警线", "warn");
     } else {
+      setInsight(
+        "normal", "✓", "一句话结论 · 实际账单",
+        remaining > 0n ? `预算充足，还剩 ¥${exactYuan(remaining)}` : "预算刚好用完，没有超支",
+        `已花 ¥${data.total_yuan}，占预算 ¥${budget.limit_yuan} 的 ${budget.used_percent}；仍在预算内，尚未触发预警。`,
+      );
       showStatus("预算内", "normal");
     }
   }
@@ -246,30 +306,33 @@ function renderReport(data) {
 function renderCheck(data) {
   els["report-summary"].hidden = true;
   els["check-summary"].hidden = false;
-  els["result-mode"].textContent = "调用前检查 · 最坏情况";
+  els["result-mode"].textContent = "调用前预测 · 按最坏情况估算";
 
   const blocked = data.decision === "block";
   const warning = Boolean(data.warning);
   const tone = blocked ? "over" : warning ? "warn" : "normal";
+  const remaining = exactMicro(data.limit_yuan) - exactMicro(data.worst_yuan);
 
   els["worst-yuan"].textContent = `¥${data.worst_yuan}`;
   els["worst-micro"].textContent = `${data.worst_micro} 微元 · ${data.records} 条记录`;
 
   els["decision-card"].dataset.tone = tone;
-  els["decision-badge"].textContent = blocked ? "BLOCK" : "ALLOW";
-  els["decision-title"].textContent = blocked ? "拦停，不发起调用" : "放行，可以发起调用";
-  if (data.delta_micro >= 0) {
-    els["decision-detail"].textContent = `距预算还剩 ¥${data.delta_yuan}`;
+  els["decision-badge"].textContent = blocked ? "拦停" : "放行";
+  els["decision-title"].textContent = blocked ? "先别发这次调用" : "可以发起这次调用";
+  if (remaining >= 0n) {
+    els["decision-detail"].textContent = `距离预算上限还剩 ¥${exactYuan(remaining)}`;
   } else {
-    els["decision-detail"].textContent = `超出预算 ¥${String(data.delta_yuan).replace("-", "")}`;
+    els["decision-detail"].textContent = `超出预算上限 ¥${exactYuan(-remaining)}`;
   }
 
   els["check-budget-card"].dataset.tone = tone;
-  els["check-budget-yuan"].textContent = `¥${data.limit_yuan}`;
   const usedPercent = data.limit_micro > 0
     ? (Number(data.worst_micro) / Number(data.limit_micro)) * 100
     : data.worst_micro > 0 ? 100 : 0;
   setProgress(els["check-progress"], els["check-fill"], usedPercent);
+  els["check-budget-percent"].textContent = data.limit_micro > 0
+    ? `${usedPercent.toFixed(1)}%`
+    : data.worst_micro > 0 ? "已超预算" : "0.0%";
 
   let note;
   if (blocked) {
@@ -284,10 +347,25 @@ function renderCheck(data) {
   els["check-warning"].textContent = note;
 
   if (blocked) {
+    setInsight(
+      "over", "×", "一句话结论 · 调用前预测",
+      "先别发起这次调用",
+      `最坏可能花 ¥${data.worst_yuan}，比预算 ¥${data.limit_yuan} 多 ¥${exactYuan(-remaining)}。可以降低 max_tokens、换更便宜的模型，或提高预算后再试。`,
+    );
     showStatus("拦停 · 最坏情况超预算", "over");
   } else if (warning) {
+    setInsight(
+      "warn", "!", "一句话结论 · 调用前预测",
+      "可以发起，但预算已到预警线",
+      `最坏情况下合计 ¥${data.worst_yuan}，占预算 ¥${data.limit_yuan} 的 ${usedPercent.toFixed(1)}%；已达到 ${data.warn_percent}% 预警线，但还没有超预算。`,
+    );
     showStatus("可放行 · 已达预警线", "warn");
   } else {
+    setInsight(
+      "normal", "✓", "一句话结论 · 调用前预测",
+      "可以放心发起这次调用",
+      `即使按最坏情况计费，全部记录合计 ¥${data.worst_yuan}，仍未超过预算 ¥${data.limit_yuan}，还剩 ¥${exactYuan(remaining)}。`,
+    );
     showStatus("可放行 · 预算充足", "normal");
   }
   els["compute-state"].textContent = `已按最坏情况检查 ${data.records} 条记录`;

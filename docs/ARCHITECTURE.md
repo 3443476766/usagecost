@@ -89,9 +89,9 @@ CLI 入口读取进程参数并打印彩色文本，依赖 `@env` 与平台 I/O�
 
 ## 5. 静态前端 `web/`
 
-- `index.html`：语义化地标、表单标签、快捷示例按钮、结果/错误区域、可展开的原始 JSON。
-- `styles.css`：本地系统字体栈与 CSS 变量；深蓝/琥珀主题、响应式网格、`prefers-reduced-motion` 降级、窄屏单列布局。
-- `app.js`：仅负责 WASM 加载与数值 ABI 调用、输入校验、状态渲染、剪贴板复制（失败时回退到隐藏 textarea + `execCommand`）、错误展示。没有业务计费公式。
+- `index.html`：语义化地标、三步上手卡、带状态色点的口语化示例按钮、可折叠的输入格式说明、既有表单标签与错误区域；结果区有一句话结论横幅（`role="status" aria-live="polite"`）、三张摘要卡、项目/模型明细与可展开的原始 JSON。
+- `styles.css`：本地系统字体栈与 CSS 变量；深蓝/琥珀主题、首屏双列与窄屏单列、示例/开关/结论横幅的语义化配色、`prefers-reduced-motion` 降级。
+- `app.js`：仅负责 WASM 加载与数值 ABI 调用、输入校验、状态展示、剪贴板复制（失败时回退到隐藏 textarea + `execCommand`）与错误展示。没有业务计费公式；展示层只用 `BigInt` 对内核已算好的整数微元做「剩余 / 多出」差额格式化，避免浮点误差。实际账单模式突出余额或超支，调用前预测模式突出最坏花费、真实预算占用百分比与放行/拦停结论，五种示例与无预算、预警放行、零预算路径均有对应文案。
 - `usagecost.wasm`：由 `scripts/build-web.sh` 从 `moon build --target wasm-gc --release` 的 `_build/wasm-gc/release/build/cmd/web/web.wasm` 复制而来，是生成物（见 `.gitignore`），随 Pages 部署。
 
 本地预览：
